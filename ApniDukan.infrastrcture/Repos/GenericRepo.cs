@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using System.Threading.Tasks;
 using ApniDukan.Application.RepoInterface;
 using ApniDukan.Domain.Models;
@@ -55,6 +55,17 @@ namespace ApniDukan.Infrastrcture.Repo
             }
 
             return existEntity;
+        }
+
+        public async Task<T?> GetAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
+        {
+            var entity = await dbSet.AsNoTracking().FirstOrDefaultAsync(predicate, cancellationToken);
+            if (entity == null || entity.IsDeleted)
+            {
+                return null;
+            }
+
+            return entity;
         }
 
         public async Task<T> Update(T entity, CancellationToken cancellationToken = default)

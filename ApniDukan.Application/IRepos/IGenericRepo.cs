@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using ApniDukan.Domain.Models;
 
 namespace ApniDukan.Application.RepoInterface
@@ -6,6 +6,7 @@ namespace ApniDukan.Application.RepoInterface
     public interface IGenericRepo<T> where T : GenericEntity
     {
         Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+        Task<T?> GetAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default);
 

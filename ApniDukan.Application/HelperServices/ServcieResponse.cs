@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,26 +11,32 @@ namespace ApniDukan.Application.ServiceResponse
         public T? Data { get; set; }
         public string? Message { get; set; }
         public bool? Success { get; set; }
+        public int StatusCode { get; set; }
 
         public static ServiceResponse<T> SuccessResponse(
             T data,
-            string message)
+            string message,
+            int statusCode = 200)
         {
             return new ServiceResponse<T>
             {
                 Data = data,
                 Message = message,
-                Success = true
+                Success = true,
+                StatusCode = statusCode
             };
         }
 
-        public static ServiceResponse<T> FailureResponse(string message)
+        public static ServiceResponse<T> FailureResponse(
+            string message,
+            int statusCode = 400)
         {
             return new ServiceResponse<T>
             {
                 Data = default,
                 Message = message,
-                Success = false
+                Success = false,
+                StatusCode = statusCode
             };
         }
     }

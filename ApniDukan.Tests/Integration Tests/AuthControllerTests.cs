@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using ApniDukan.Application.ServiceResponse;
@@ -49,9 +50,182 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         };
     }
 
-    private async Task<HttpResponseMessage> Register(Dictionary<string, object?> request)
+    private static Dictionary<string, object?> ValidAdminRequest(string? email = null)
     {
-        return await _client.PostAsJsonAsync("/api/Auth/register/shop-owner", request);
+        return new Dictionary<string, object?>
+        {
+            ["Name"] = "Admin User",
+            ["Email"] = email ?? $"admin{Guid.NewGuid():N}@test.com",
+            ["Password"] = "Admin@12345",
+            ["PhoneNumber"] = "9876543210",
+            ["AlternativeNumber"] = null,
+            ["PermanentAddress"] = "Surat",
+            ["CurrentAddress"] = "Surat"
+        };
+    }
+
+    private async Task<string> GetAdminTokenAsync()
+    {
+        var adminRequest = ValidAdminRequest();
+        var response = await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
+        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminRegisterResponse>>();
+        return result!.Data!.Token;
+    }
+
+    private async Task<HttpResponseMessage> Register(Dictionary<string, object?> request, string? token = null)
+    {
+        token ??= await GetAdminTokenAsync();
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/register/shop-owner")
+        {
+            Content = JsonContent.Create(request)
+        };
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await _client.SendAsync(message);
+    }
+
+    // =========================================================================
+    // 0. ADMIN REGISTRATION & AUTHORIZATION TESTS
+    // =========================================================================
+
+    [Fact]
+    public async Task RegisterAdmin_WithValidData_ReturnsOkAndBearerToken()
+    {
+        // Arrange
+        var request = ValidAdminRequest();
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/register/admin", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminRegisterResponse>>();
+        Assert.NotNull(result);
+        Assert.True(result.Success);
+        Assert.Equal("Admin registered successfully.", result.Message);
+        Assert.NotNull(result.Data);
+        Assert.False(string.IsNullOrWhiteSpace(result.Data.Token));
+        Assert.Equal("Admin", result.Data.Role);
+        Assert.True(result.Data.UserId > 0);
+    }
+
+    [Fact]
+    public async Task RegisterShopOwner_WithoutToken_ReturnsUnauthorized()
+    {
+        // Arrange
+        var request = ValidRequest();
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/register/shop-owner", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<object>>();
+        Assert.NotNull(result);
+        Assert.False(result.Success);
+        Assert.Equal(401, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task LoginAdmin_WithValidCredentials_ReturnsOkAndBearerToken()
+    {
+        // Arrange: Register an admin first
+        var email = $"admin_login_{Guid.NewGuid():N}@test.com";
+        var password = "Admin@12345";
+        var adminRequest = ValidAdminRequest(email);
+        adminRequest["Password"] = password;
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
+
+        var loginRequest = new Dictionary<string, object?>
+        {
+            ["Email"] = email,
+            ["Password"] = password
+        };
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/login/admin", loginRequest);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        Assert.NotNull(result);
+        Assert.True(result.Success);
+        Assert.Equal("Admin logged in successfully.", result.Message);
+        Assert.NotNull(result.Data);
+        Assert.False(string.IsNullOrWhiteSpace(result.Data.Token));
+        Assert.Equal("Admin", result.Data.Role);
+        Assert.Equal(email, result.Data.Email);
+    }
+
+    [Fact]
+    public async Task LoginAdmin_WithIncorrectPassword_ReturnsBadRequest()
+    {
+        // Arrange
+        var email = $"admin_wrongpass_{Guid.NewGuid():N}@test.com";
+        var adminRequest = ValidAdminRequest(email);
+        adminRequest["Password"] = "Admin@12345";
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
+
+        var loginRequest = new Dictionary<string, object?>
+        {
+            ["Email"] = email,
+            ["Password"] = "WrongPassword@999"
+        };
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/login/admin", loginRequest);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        Assert.NotNull(result);
+        Assert.False(result.Success);
+        Assert.Equal("Invalid email or password.", result.Message);
+    }
+
+    [Fact]
+    public async Task LoginAdmin_WithNonExistentEmail_ReturnsBadRequest()
+    {
+        // Arrange
+        var loginRequest = new Dictionary<string, object?>
+        {
+            ["Email"] = $"nonexistent_{Guid.NewGuid():N}@test.com",
+            ["Password"] = "Admin@12345"
+        };
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/login/admin", loginRequest);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        Assert.NotNull(result);
+        Assert.False(result.Success);
+        Assert.Equal("Invalid email or password.", result.Message);
+    }
+
+    [Fact]
+    public async Task RegisterShopOwner_UsingTokenFromAdminLogin_ReturnsOk()
+    {
+        // Arrange: Register admin and login to get bearer token
+        var email = $"admin_bearer_{Guid.NewGuid():N}@test.com";
+        var password = "Admin@12345";
+        var adminRequest = ValidAdminRequest(email);
+        adminRequest["Password"] = password;
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
+
+        var loginResponse = await _client.PostAsJsonAsync("/api/Auth/login/admin", new { Email = email, Password = password });
+        var loginResult = await loginResponse.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        var loginToken = loginResult!.Data!.Token;
+
+        // Act: Use login token to register a shop owner
+        var shopOwnerRequest = ValidRequest();
+        var response = await Register(shopOwnerRequest, loginToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     // =========================================================================

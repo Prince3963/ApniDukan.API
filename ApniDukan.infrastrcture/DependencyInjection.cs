@@ -1,9 +1,11 @@
-﻿using ApniDukan.Application.IRepos;
+using ApniDukan.Application.IRepos;
+using ApniDukan.Application.IServices;
 using ApniDukan.Application.RepoInterface;
 using ApniDukan.Domain.Models;
 using ApniDukan.Infrastrcture.Data;
 using ApniDukan.Infrastrcture.Repo;
 using ApniDukan.Infrastrcture.Repos;
+using ApniDukan.Infrastrcture.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +26,7 @@ namespace ApniDukan.Infrastrcture
             services.AddScoped(typeof(IGenericRepo<>), typeof(GenericRepo<>));
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+            services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
             return services;
         }

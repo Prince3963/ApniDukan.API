@@ -2,8 +2,8 @@
 {
     public enum DocumentsType
     {
-        BankPassbook = 0,
-        Aadharcard = 1,
+        Aadharcard = 0,
+        BankPassbook = 1,
         Pancard = 2,
         Votingcard = 3,
     }
