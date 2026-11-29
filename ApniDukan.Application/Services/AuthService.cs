@@ -20,6 +20,8 @@ namespace ApniDukan.Application.Services
         private readonly IValidator<ShopOwnerRegisterRequest> validator;
         private readonly IValidator<AdminRegisterRequest> adminValidator;
         private readonly IValidator<AdminLoginRequest> adminLoginValidator;
+        private readonly IValidator<UserRegisterRequest> userRegisterValidator;
+        private readonly IValidator<LoginRequest> loginValidator;
         private readonly IJwtTokenGenerator jwtTokenGenerator;
 
         public AuthService(
@@ -30,6 +32,8 @@ namespace ApniDukan.Application.Services
             IValidator<ShopOwnerRegisterRequest> validator,
             IValidator<AdminRegisterRequest> adminValidator,
             IValidator<AdminLoginRequest> adminLoginValidator,
+            IValidator<UserRegisterRequest> userRegisterValidator,
+            IValidator<LoginRequest> loginValidator,
             IJwtTokenGenerator jwtTokenGenerator)
         {
             this.shopOwnerRepo = shopOwnerRepo;
@@ -39,6 +43,8 @@ namespace ApniDukan.Application.Services
             this.validator = validator;
             this.adminValidator = adminValidator;
             this.adminLoginValidator = adminLoginValidator;
+            this.userRegisterValidator = userRegisterValidator;
+            this.loginValidator = loginValidator;
             this.jwtTokenGenerator = jwtTokenGenerator;
         }
 
@@ -250,6 +256,121 @@ namespace ApniDukan.Application.Services
                 "Something went wrong while registering the shop owner.",
                 (int)HttpStatusCode.InternalServerError
             );
+            }
+        }
+
+        public async Task<ServiceResponse<UserRegisterResponse>> RegisterUser(UserRegisterRequest request, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                // 1. Validate request
+                var validationResult = await userRegisterValidator.ValidateAsync(request, cancellationToken);
+                if (!validationResult.IsValid)
+                {
+                    var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    return ServiceResponse<UserRegisterResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                }
+
+                // 2. Check whether email already exists
+                var emailExist = await userRepo.AnyAsync(u => u.Email == request.Email, cancellationToken);
+                if (emailExist)
+                {
+                    return ServiceResponse<UserRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
+                }
+
+                // 3. Create User entity with Customer role
+                var user = new User
+                {
+                    Name = request.Name,
+                    Email = request.Email,
+                    PhoneNumber = request.PhoneNumber,
+                    AlternativeNumber = request.AlternativeNumber,
+                    CurrentAddress = request.CurrentAddress,
+                    PermanentAddress = request.PermanentAddress,
+                    Role = UserRole.Customer,
+                    IsActive = true
+                };
+
+                // 4. Hash password
+                user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
+
+                // 5. Save user
+                var createdUser = await userRepo.AddAsync(user, cancellationToken);
+
+                // 6. Response DTO
+                var responseData = new UserRegisterResponse
+                {
+                    UserId = createdUser.Id,
+                    Name = createdUser.Name,
+                    Email = createdUser.Email,
+                    Role = createdUser.Role.ToString()
+                };
+
+                return ServiceResponse<UserRegisterResponse>.SuccessResponse(responseData, "User registered successfully.", (int)HttpStatusCode.OK);
+            }
+            catch (Exception)
+            {
+                return ServiceResponse<UserRegisterResponse>.FailureResponse("Something went wrong while registering the user.", (int)HttpStatusCode.InternalServerError);
+            }
+        }
+
+        public async Task<ServiceResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                // 1. Validate request
+                var validationResult = await loginValidator.ValidateAsync(request, cancellationToken);
+                if (!validationResult.IsValid)
+                {
+                    var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    return ServiceResponse<LoginResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                }
+
+                // 2. Find user by email
+                var user = await userRepo.GetAsync(u => u.Email == request.Email, cancellationToken);
+                if (user == null)
+                {
+                    return ServiceResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
+                }
+
+                // 3. Only allow Customer and ShopOwner roles via this endpoint
+                if (user.Role != UserRole.Customer && user.Role != UserRole.ShopOwner)
+                {
+                    return ServiceResponse<LoginResponse>.FailureResponse("Access denied. Use the admin login endpoint.", (int)HttpStatusCode.Forbidden);
+                }
+
+                // 4. Check if user is active
+                if (!user.IsActive)
+                {
+                    return ServiceResponse<LoginResponse>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
+                }
+
+                // 5. Verify password hash
+                var passwordVerification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+                if (passwordVerification == PasswordVerificationResult.Failed)
+                {
+                    return ServiceResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
+                }
+
+                // 6. Generate JWT token
+                var (token, expiresAt) = jwtTokenGenerator.GenerateToken(user);
+
+                // 7. Response DTO
+                var responseData = new LoginResponse
+                {
+                    UserId = user.Id,
+                    Name = user.Name,
+                    Email = user.Email,
+                    Role = user.Role.ToString(),
+                    Token = token,
+                    ExpiresAt = expiresAt
+                };
+
+                return ServiceResponse<LoginResponse>.SuccessResponse(responseData, $"{user.Role} logged in successfully.", (int)HttpStatusCode.OK);
+            }
+            catch (Exception)
+            {
+                return ServiceResponse<LoginResponse>.FailureResponse("Something went wrong while logging in.", (int)HttpStatusCode.InternalServerError);
             }
         }
     }

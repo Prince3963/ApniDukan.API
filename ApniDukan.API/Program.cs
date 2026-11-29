@@ -84,20 +84,8 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Enter your JWT token: Bearer {your token}"
     });
 
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
+    // Only show lock icon on endpoints that actually have [Authorize]
+    options.OperationFilter<ApniDukan.API.Filters.AuthorizeCheckOperationFilter>();
 });
 
 var app = builder.Build();

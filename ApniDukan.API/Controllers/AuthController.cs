@@ -51,5 +51,32 @@ namespace ApniDukan.API.Controllers
 
             return Ok(result);
         }
+
+        [HttpPost("register/user")]
+        public async Task<IActionResult> RegisterUser([FromBody] UserRegisterRequest registerDto, CancellationToken cancellationToken)
+        {
+            var result = await authService.RegisterUser(registerDto, cancellationToken);
+            if (result.Success != true)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Shared login endpoint for User and ShopOwner roles.
+        /// </summary>
+        [HttpPost("login")]
+        public async Task<IActionResult> Login([FromBody] LoginRequest loginDto, CancellationToken cancellationToken)
+        {
+            var result = await authService.Login(loginDto, cancellationToken);
+            if (result.Success != true)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
     }
 }

@@ -1,0 +1,10 @@
+namespace ApniDukan.Domain.DTOs.Auth
+{
+    public class UserRegisterResponse
+    {
+        public int UserId { get; set; }
+        public string Name { get; set; }
+        public string Email { get; set; }
+        public string Role { get; set; }
+    }
+}
