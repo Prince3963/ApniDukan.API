@@ -21,7 +21,7 @@ namespace ApniDukan.API.Controllers
             var result = await authService.RegisterAdmin(registerDto, cancellationToken);
             if (result.Success != true)
             {
-                return BadRequest(result);
+                return StatusCode(result.StatusCode, result);
             }
 
             return Ok(result);
@@ -33,7 +33,7 @@ namespace ApniDukan.API.Controllers
             var result = await authService.LoginAdmin(loginDto, cancellationToken);
             if (result.Success != true)
             {
-                return BadRequest(result);
+                return StatusCode(result.StatusCode, result);
             }
 
             return Ok(result);
@@ -46,7 +46,7 @@ namespace ApniDukan.API.Controllers
             var result = await authService.RegisterShopOwners(registerDto, cancellationToken);
             if (result.Success != true)
             {
-                return BadRequest(result);
+                return StatusCode(result.StatusCode, result);
             }
 
             return Ok(result);
@@ -58,7 +58,7 @@ namespace ApniDukan.API.Controllers
             var result = await authService.RegisterUser(registerDto, cancellationToken);
             if (result.Success != true)
             {
-                return BadRequest(result);
+                return StatusCode(result.StatusCode, result);
             }
 
             return Ok(result);
@@ -70,10 +70,35 @@ namespace ApniDukan.API.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest loginDto, CancellationToken cancellationToken)
         {
+
             var result = await authService.Login(loginDto, cancellationToken);
             if (result.Success != true)
             {
-                return BadRequest(result);
+                return StatusCode(result.StatusCode, result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+        {
+            var result = await authService.ForgotPassword(request, cancellationToken);
+            if (result.Success != true)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+        {
+            var result = await authService.ResetPassword(request, cancellationToken);
+            if (result.Success != true)
+            {
+                return StatusCode(result.StatusCode, result);
             }
 
             return Ok(result);

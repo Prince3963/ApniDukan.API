@@ -27,6 +27,7 @@ namespace ApniDukan.Infrastrcture
             services.AddScoped<IUnitOfWork, UnitOfWork>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+            services.AddScoped<IEmailService, EmailService>();
 
             return services;
         }

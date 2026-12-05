@@ -10,5 +10,7 @@ namespace ApniDukan.Application.IServices
         Task<ServiceResponse<ShopOwnerRegisterResponse>> RegisterShopOwners(ShopOwnerRegisterRequest request, CancellationToken cancellationToken = default);
         Task<ServiceResponse<UserRegisterResponse>> RegisterUser(UserRegisterRequest request, CancellationToken cancellationToken = default);
         Task<ServiceResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default);
+        Task<ServiceResponse<string>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default);
+        Task<ServiceResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default);
     }
 }

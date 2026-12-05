@@ -1,4 +1,4 @@
-﻿using ApniDukan.Domain.Models;
+using ApniDukan.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -69,6 +69,13 @@ namespace ApniDukan.Infrastrcture.Data.Configurations
 
             builder.Property(u => u.DocumentImage)
                 .HasMaxLength(500)
+                .IsRequired(false);
+
+            builder.Property(u => u.ForgotPasswordToken)
+                .HasMaxLength(255)
+                .IsRequired(false);
+
+            builder.Property(u => u.TokenExpirationTime)
                 .IsRequired(false);
 
             builder.Property(x => x.IsActive)

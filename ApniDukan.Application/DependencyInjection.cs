@@ -12,6 +12,7 @@ namespace ApniDukan.Application
         {
             services.AddValidatorsFromAssemblyContaining<ShopOwnerRegisterRequestValidator>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IUserService, UserService>();
             return services;
         }
     }

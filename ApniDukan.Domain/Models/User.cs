@@ -1,4 +1,4 @@
-﻿using ApniDukan.Domain.ENUMs;
+using ApniDukan.Domain.ENUMs;
 
 namespace ApniDukan.Domain.Models
 {
@@ -18,6 +18,8 @@ namespace ApniDukan.Domain.Models
         public string? ProfileImage { get; set; }
         public DocumentsType Document  { get; set; }
         public string? DocumentImage { get; set; }
+        public string? ForgotPasswordToken { get; set; }
+        public DateTime? TokenExpirationTime { get; set; }
         public bool IsActive { get; set; } = true;
 
         public ICollection<Shop> Shops { get; set; } = new List<Shop>();
