@@ -2,6 +2,7 @@ using System.Net;
 using ApniDukan.Application.IServices;
 using ApniDukan.Application.RepoInterface;
 using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Domain.DTOs.Common;
 using ApniDukan.Domain.DTOs.User;
 using ApniDukan.Domain.ENUMs;
 using ApniDukan.Domain.Models;
@@ -17,12 +18,53 @@ namespace ApniDukan.Application.Services
             this.userRepo = userRepo;
         }
 
-        public async Task<ServiceResponse<List<UserResponse>>> GetAllUsers(CancellationToken cancellationToken = default)
+        public async Task<ServiceResponse<PagedResponse<UserResponse>>> GetAllUsers(UserFilterRequest? filter = null, CancellationToken cancellationToken = default)
         {
+            if (filter?.Month is < 1 or > 12)
+            {
+                return ServiceResponse<PagedResponse<UserResponse>>.FailureResponse(
+                    "Month must be between 1 and 12.",
+                    (int)HttpStatusCode.BadRequest);
+            }
+
+            var pageNumber = filter?.PageNumber > 0 ? filter.PageNumber : 1;
+            var pageSize = filter?.PageSize >= 20 ? Math.Min(filter.PageSize, 100) : 20;
+
             var users = await userRepo.GetAllAsync(cancellationToken);
 
-            var filteredUsers = users
-                .Where(u => !u.IsDeleted && u.Role != UserRole.Admin)
+            var query = users.Where(u => !u.IsDeleted && u.Role != UserRole.Admin);
+
+            if (filter != null)
+            {
+                if (filter.Role.HasValue)
+                {
+                    query = query.Where(u => u.Role == filter.Role.Value);
+                }
+
+                if (filter.Month.HasValue)
+                {
+                    query = query.Where(u => u.CreatedAt.Month == filter.Month.Value);
+                }
+
+                if (filter.Year.HasValue)
+                {
+                    query = query.Where(u => u.CreatedAt.Year == filter.Year.Value);
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.Name))
+                {
+                    var searchTerm = filter.Name.Trim();
+                    query = query.Where(u => u.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            var orderedQuery = query.OrderByDescending(u => u.CreatedAt).ToList();
+            var totalCount = orderedQuery.Count;
+            var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            var items = orderedQuery
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
                 .Select(u => new UserResponse
                 {
                     Id = u.Id,
@@ -44,8 +86,22 @@ namespace ApniDukan.Application.Services
                 })
                 .ToList();
 
-            return ServiceResponse<List<UserResponse>>.SuccessResponse(
-                filteredUsers,
+            var startItem = items.Count == 0 ? 0 : ((pageNumber - 1) * pageSize) + 1;
+            var endItem = items.Count == 0 ? 0 : startItem + items.Count - 1;
+
+            var pagedResponse = new PagedResponse<UserResponse>
+            {
+                Items = items,
+                CurrentPage = pageNumber,
+                PageSize = pageSize,
+                TotalCount = totalCount,
+                TotalPages = totalPages,
+                StartItem = startItem,
+                EndItem = endItem
+            };
+
+            return ServiceResponse<PagedResponse<UserResponse>>.SuccessResponse(
+                pagedResponse,
                 "Users retrieved successfully.",
                 (int)HttpStatusCode.OK);
         }

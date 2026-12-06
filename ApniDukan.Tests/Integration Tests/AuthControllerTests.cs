@@ -519,4 +519,155 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         var verifyResult = hasher.VerifyHashedPassword(user, user.PasswordHash, rawPassword);
         Assert.Equal(PasswordVerificationResult.Success, verifyResult);
     }
+
+    // =========================================================================
+    // FORGOT PASSWORD & RESET PASSWORD TESTS
+    // =========================================================================
+
+    [Fact]
+    public async Task ForgotPassword_WithValidEmail_ReturnsOkAndSavesToken()
+    {
+        // Arrange
+        var email = $"forgot{Guid.NewGuid():N}@test.com";
+        var registerReq = ValidAdminRequest(email);
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", registerReq);
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/forgot-password", new ForgotPasswordRequest
+        {
+            Email = email
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Set<User>().FirstOrDefaultAsync(x => x.Email == email);
+        Assert.NotNull(user);
+        Assert.False(string.IsNullOrWhiteSpace(user.ForgotPasswordToken));
+        Assert.NotNull(user.TokenExpirationTime);
+        Assert.True(user.TokenExpirationTime > DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_WithUnknownEmail_ReturnsNotFound()
+    {
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/forgot-password", new ForgotPasswordRequest
+        {
+            Email = $"unknown{Guid.NewGuid():N}@test.com"
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_WithInvalidEmailFormat_ReturnsBadRequest()
+    {
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/forgot-password", new ForgotPasswordRequest
+        {
+            Email = "not-an-email"
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetPassword_WithValidToken_UpdatesPasswordAndClearsToken()
+    {
+        // Arrange
+        var email = $"reset{Guid.NewGuid():N}@test.com";
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", ValidAdminRequest(email));
+        await _client.PostAsJsonAsync("/api/Auth/forgot-password", new ForgotPasswordRequest { Email = email });
+
+        string token;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Set<User>().FirstAsync(x => x.Email == email);
+            token = user.ForgotPasswordToken!;
+        }
+
+        var newPassword = "NewPassword@123";
+
+        // Act
+        var resetResponse = await _client.PostAsJsonAsync("/api/Auth/reset-password", new ResetPasswordRequest
+        {
+            Token = token,
+            NewPassword = newPassword
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, resetResponse.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Set<User>().FirstAsync(x => x.Email == email);
+            Assert.Null(user.ForgotPasswordToken);
+            Assert.Null(user.TokenExpirationTime);
+        }
+
+        // Verify login works with new password
+        var loginResponse = await _client.PostAsJsonAsync("/api/Auth/login/admin", new AdminLoginRequest
+        {
+            Email = email,
+            Password = newPassword
+        });
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        // Verify token cannot be reused
+        var reuseResponse = await _client.PostAsJsonAsync("/api/Auth/reset-password", new ResetPasswordRequest
+        {
+            Token = token,
+            NewPassword = "AnotherPassword@123"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, reuseResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetPassword_WithExpiredToken_ReturnsBadRequest()
+    {
+        // Arrange
+        var email = $"expired{Guid.NewGuid():N}@test.com";
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", ValidAdminRequest(email));
+
+        var expiredToken = Guid.NewGuid().ToString("N");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Set<User>().FirstAsync(x => x.Email == email);
+            user.ForgotPasswordToken = expiredToken;
+            user.TokenExpirationTime = DateTime.UtcNow.AddMinutes(-5);
+            await db.SaveChangesAsync();
+        }
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/reset-password", new ResetPasswordRequest
+        {
+            Token = expiredToken,
+            NewPassword = "NewPassword@123"
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetPassword_WithInvalidToken_ReturnsBadRequest()
+    {
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/reset-password", new ResetPasswordRequest
+        {
+            Token = "invalid-token-123",
+            NewPassword = "NewPassword@123"
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

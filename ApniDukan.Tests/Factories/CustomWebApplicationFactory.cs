@@ -1,4 +1,5 @@
 
+using ApniDukan.Application.IServices;
 using ApniDukan.Infrastrcture.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -46,7 +47,20 @@ namespace ApniDukan.Tests.Factories
                 {
                     options.UseSqlite(_connection);
                 });
+
+                // Replace real EmailService with a fake for integration tests
+                services.RemoveAll<IEmailService>();
+                services.AddSingleton<IEmailService, FakeEmailService>();
             });
+        }
+
+        private sealed class FakeEmailService : IEmailService
+        {
+            public Task SendEmailAsync(string to, string subject, string body, CancellationToken cancellationToken = default)
+                => Task.CompletedTask;
+
+            public string CreateResetPasswordEmailBody(string email, string token)
+                => $"Reset token: {token}";
         }
 
         protected override void Dispose(bool disposing)
