@@ -105,5 +105,52 @@ namespace ApniDukan.Application.Services
                 "Users retrieved successfully.",
                 (int)HttpStatusCode.OK);
         }
+
+        public async Task<ServiceResponse<string>> SoftDeleteUser(int id, bool isDeleted, CancellationToken cancellationToken = default)
+        {
+            var users = await userRepo.GetAllAsync(cancellationToken);
+            var user = users.FirstOrDefault(u => u.Id == id);
+            if (user == null)
+            {
+                return ServiceResponse<string>.FailureResponse("User not found.", (int)HttpStatusCode.NotFound);
+            }
+
+            if (user.Role == UserRole.Admin)
+            {
+                return ServiceResponse<string>.FailureResponse("Cannot delete Admin user.", (int)HttpStatusCode.Forbidden);
+            }
+
+            user.IsDeleted = isDeleted;
+            user.DeletedAt = isDeleted ? DateTime.UtcNow : null;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            await userRepo.Update(user, cancellationToken);
+
+            var message = isDeleted ? "User soft deleted successfully." : "User restored successfully.";
+            return ServiceResponse<string>.SuccessResponse("1", message, (int)HttpStatusCode.OK);
+        }
+
+        public async Task<ServiceResponse<string>> UpdateUserStatus(int id, bool isActive, CancellationToken cancellationToken = default)
+        {
+            var user = await userRepo.GetByIdAsync(id, cancellationToken);
+
+            if (user == null)
+            {
+                return ServiceResponse<string>.FailureResponse("User not found.",(int)HttpStatusCode.NotFound);
+            }
+
+            if (user.Role == UserRole.Admin)
+            {
+                return ServiceResponse<string>.FailureResponse("Cannot delete Admin user.", (int)HttpStatusCode.Forbidden);
+            }
+
+            user.IsActive = isActive;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            await userRepo.Update(user, cancellationToken);
+
+            var message = isActive ? "User activated successfully." : "User deactivated successfully.";
+            return ServiceResponse<string>.SuccessResponse("1", message, (int)HttpStatusCode.OK);
+        }
     }
 }

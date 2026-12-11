@@ -28,5 +28,27 @@ namespace ApniDukan.API.Controllers
 
             return Ok(result);
         }
+
+        [HttpPatch("{id}/status")]
+        public async Task<IActionResult> UpdateUserStatus(int id, [FromBody] UpdateUserStatusRequest request, CancellationToken cancellationToken)
+        {
+            var result = await userService.UpdateUserStatus(id, request.IsActive, cancellationToken);
+            if (result.Success != true)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+            return Ok(result);
+        }
+
+        [HttpPatch("{id}/delete")]
+        public async Task<IActionResult> SoftDeleteUser(int id, [FromBody] UpdateUserDeleteRequest request, CancellationToken cancellationToken)
+        {
+            var result = await userService.SoftDeleteUser(id, request.IsDeleted, cancellationToken);
+            if (result.Success != true)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+            return Ok(result);
+        }
     }
 }

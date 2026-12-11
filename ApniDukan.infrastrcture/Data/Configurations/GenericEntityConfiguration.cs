@@ -26,8 +26,6 @@ namespace ApniDukan.Infrastrcture.Data.Configurations
             builder.Property(e => e.DeletedAt)
                 .IsRequired(false);
 
-            // Soft delete global query filter
-            builder.HasQueryFilter(x => !x.IsDeleted);
         }
     }
 }

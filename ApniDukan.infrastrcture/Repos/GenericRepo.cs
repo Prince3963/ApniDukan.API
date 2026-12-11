@@ -19,7 +19,8 @@ namespace ApniDukan.Infrastrcture.Repo
 
         public async Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            return await dbSet.AsNoTracking().ToListAsync(cancellationToken);
+            var result = await dbSet.AsNoTracking().ToListAsync(cancellationToken);
+            return result;
         }
 
         public async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
