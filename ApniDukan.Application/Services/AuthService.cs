@@ -159,7 +159,7 @@ namespace ApniDukan.Application.Services
                 ExpiresAt = expiresAt
             };
 
-            return ServiceResponse<AdminRegisterResponse>.SuccessResponse(responseData, "Admin registered successfully.", (int)HttpStatusCode.OK);
+            return ServiceResponse<AdminRegisterResponse>.SuccessResponse(responseData, "Admin registered successfully.", (int)HttpStatusCode.Created);
         }
 
         public async Task<ServiceResponse<ShopOwnerRegisterResponse>> RegisterShopOwners(ShopOwnerRegisterRequest request, CancellationToken cancellationToken = default)
