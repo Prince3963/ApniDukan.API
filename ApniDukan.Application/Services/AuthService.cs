@@ -2,7 +2,7 @@ using System.Net;
 using ApniDukan.Application.IRepos;
 using ApniDukan.Application.IServices;
 using ApniDukan.Application.RepoInterface;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Auth;
 using ApniDukan.Domain.ENUMs;
 using ApniDukan.Domain.Models;
@@ -57,40 +57,40 @@ namespace ApniDukan.Application.Services
             this.emailService = emailService;
         }
 
-        public async Task<ServiceResponse<AdminLoginResponse>> LoginAdmin(AdminLoginRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<AdminLoginResponse>> LoginAdmin(AdminLoginRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate request
             var validationResult = await adminLoginValidator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
             {
                 var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<AdminLoginResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<AdminLoginResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Find user by email
             var user = await userRepo.GetAsync(u => u.Email == request.Email, cancellationToken);
             if (user == null)
             {
-                return ServiceResponse<AdminLoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<AdminLoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
             }
 
             // 3. Verify user has Admin role
             if (user.Role != UserRole.Admin)
             {
-                return ServiceResponse<AdminLoginResponse>.FailureResponse("Access denied. Admin role required.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<AdminLoginResponse>.FailureResponse("Access denied. Admin role required.", (int)HttpStatusCode.Forbidden);
             }
 
             // 4. Check if user is active
             if (!user.IsActive)
             {
-                return ServiceResponse<AdminLoginResponse>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<AdminLoginResponse>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
             }
 
             // 5. Verify password hash
             var passwordVerification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (passwordVerification == PasswordVerificationResult.Failed)
             {
-                return ServiceResponse<AdminLoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<AdminLoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
             }
 
             // 6. Generate JWT Token
@@ -107,24 +107,24 @@ namespace ApniDukan.Application.Services
                 ExpiresAt = expiresAt
             };
 
-            return ServiceResponse<AdminLoginResponse>.SuccessResponse(responseData, "Admin logged in successfully.", (int)HttpStatusCode.OK);
+            return HttpResponse<AdminLoginResponse>.SuccessResponse(responseData, "Admin logged in successfully.", (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<AdminRegisterResponse>> RegisterAdmin(AdminRegisterRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<AdminRegisterResponse>> RegisterAdmin(AdminRegisterRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate registration request
             var validationResult = await adminValidator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
             {
                 var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<AdminRegisterResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<AdminRegisterResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Check whether email already exists
             var emailExist = await userRepo.AnyAsync(u => u.Email == request.Email, cancellationToken);
             if (emailExist)
             {
-                return ServiceResponse<AdminRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<AdminRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
             }
 
             // 3. Create User entity with Admin role
@@ -159,10 +159,10 @@ namespace ApniDukan.Application.Services
                 ExpiresAt = expiresAt
             };
 
-            return ServiceResponse<AdminRegisterResponse>.SuccessResponse(responseData, "Admin registered successfully.", (int)HttpStatusCode.Created);
+            return HttpResponse<AdminRegisterResponse>.SuccessResponse(responseData, "Admin registered successfully.", (int)HttpStatusCode.Created);
         }
 
-        public async Task<ServiceResponse<ShopOwnerRegisterResponse>> RegisterShopOwners(ShopOwnerRegisterRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<ShopOwnerRegisterResponse>> RegisterShopOwners(ShopOwnerRegisterRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate registration request
             var validationResult = await validator.ValidateAsync(
@@ -177,7 +177,7 @@ namespace ApniDukan.Application.Services
                     validationResult.Errors.Select(e => e.ErrorMessage)
                 );
 
-                return ServiceResponse<ShopOwnerRegisterResponse>
+                return HttpResponse<ShopOwnerRegisterResponse>
                     .FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
@@ -185,7 +185,7 @@ namespace ApniDukan.Application.Services
             var emailExist = await userRepo.AnyAsync(u => u.Email == request.Email, cancellationToken);
             if (emailExist)
             {
-                return ServiceResponse<ShopOwnerRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<ShopOwnerRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Create User entity
@@ -240,24 +240,24 @@ namespace ApniDukan.Application.Services
             };
 
             // 6. Return success response
-            return ServiceResponse<ShopOwnerRegisterResponse>.SuccessResponse(responseData, "Shop owner registered successfully.", (int)HttpStatusCode.OK);
+            return HttpResponse<ShopOwnerRegisterResponse>.SuccessResponse(responseData, "Shop owner registered successfully.", (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<UserRegisterResponse>> RegisterUser(UserRegisterRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<UserRegisterResponse>> RegisterUser(UserRegisterRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate request
             var validationResult = await userRegisterValidator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
             {
                 var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<UserRegisterResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<UserRegisterResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Check whether email already exists
             var emailExist = await userRepo.AnyAsync(u => u.Email == request.Email, cancellationToken);
             if (emailExist)
             {
-                return ServiceResponse<UserRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<UserRegisterResponse>.FailureResponse("Email is already registered.", (int)HttpStatusCode.BadRequest);
             }
 
             // 3. Create User entity with Customer role
@@ -288,43 +288,43 @@ namespace ApniDukan.Application.Services
                 Role = createdUser.Role.ToString()
             };
 
-            return ServiceResponse<UserRegisterResponse>.SuccessResponse(responseData, "User registered successfully.", (int)HttpStatusCode.OK);
+            return HttpResponse<UserRegisterResponse>.SuccessResponse(responseData, "User registered successfully.", (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate request
             var validationResult = await loginValidator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
             {
                 var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<LoginResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<LoginResponse>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Find user by email
             var user = await userRepo.GetAsync(u => u.Email == request.Email, cancellationToken);
             if (user == null)
             {
-                return ServiceResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
             }
 
             // 3. Only allow Customer and ShopOwner roles via this endpoint
             if (user.Role != UserRole.Customer && user.Role != UserRole.ShopOwner)
             {
-                return ServiceResponse<LoginResponse>.FailureResponse("Access denied. Use the admin login endpoint.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<LoginResponse>.FailureResponse("Access denied. Use the admin login endpoint.", (int)HttpStatusCode.Forbidden);
             }
 
             // 4. Check if user is active
             if (!user.IsActive)
             {
-                return ServiceResponse<LoginResponse>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<LoginResponse>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
             }
 
             // 5. Verify password hash
             var passwordVerification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (passwordVerification == PasswordVerificationResult.Failed)
             {
-                return ServiceResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
             }
 
             // 6. Generate JWT token
@@ -341,29 +341,29 @@ namespace ApniDukan.Application.Services
                 ExpiresAt = expiresAt
             };
 
-            return ServiceResponse<LoginResponse>.SuccessResponse(responseData, $"{user.Role} logged in successfully.", (int)HttpStatusCode.OK);
+            return HttpResponse<LoginResponse>.SuccessResponse(responseData, $"{user.Role} logged in successfully.", (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<string>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<string>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate request
             var validationResult = await forgotPasswordValidator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
             {
                 var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<string>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<string>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Find user by email
             var user = await userRepo.GetAsync(u => u.Email == request.Email, cancellationToken);
             if (user == null)
             {
-                return ServiceResponse<string>.FailureResponse("Email not found.", (int)HttpStatusCode.NotFound);
+                return HttpResponse<string>.FailureResponse("Email not found.", (int)HttpStatusCode.NotFound);
             }
 
             if (!user.IsActive)
             {
-                return ServiceResponse<string>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<string>.FailureResponse("Account is deactivated. Please contact support.", (int)HttpStatusCode.Forbidden);
             }
 
             // 3. Generate URL-safe token and 10-minute expiration
@@ -378,30 +378,30 @@ namespace ApniDukan.Application.Services
             var body = emailService.CreateResetPasswordEmailBody(user.Email, token);
             await emailService.SendEmailAsync(user.Email, subject, body, cancellationToken);
 
-            return ServiceResponse<string>.SuccessResponse("1", "Forgot password link sent to your email.", (int)HttpStatusCode.OK);
+            return HttpResponse<string>.SuccessResponse("1", "Forgot password link sent to your email.", (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default)
         {
             // 1. Validate request
             var validationResult = await resetPasswordValidator.ValidateAsync(request, cancellationToken);
             if (!validationResult.IsValid)
             {
                 var errors = string.Join(" | ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<string>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<string>.FailureResponse(errors, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Find user by reset token
             var user = await userRepo.GetAsync(u => u.ForgotPasswordToken == request.Token, cancellationToken);
             if (user == null)
             {
-                return ServiceResponse<string>.FailureResponse("Invalid token.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<string>.FailureResponse("Invalid token.", (int)HttpStatusCode.BadRequest);
             }
 
             // 3. Check token expiration
             if (user.TokenExpirationTime == null || DateTime.UtcNow > user.TokenExpirationTime)
             {
-                return ServiceResponse<string>.FailureResponse("Token has expired.", (int)HttpStatusCode.BadRequest);
+                return HttpResponse<string>.FailureResponse("Token has expired.", (int)HttpStatusCode.BadRequest);
             }
 
             // 4. Hash new password and clear reset token
@@ -411,7 +411,7 @@ namespace ApniDukan.Application.Services
 
             await userRepo.Update(user, cancellationToken);
 
-            return ServiceResponse<string>.SuccessResponse("1", "Password reset successfully.", (int)HttpStatusCode.OK);
+            return HttpResponse<string>.SuccessResponse("1", "Password reset successfully.", (int)HttpStatusCode.OK);
         }
     }
 }

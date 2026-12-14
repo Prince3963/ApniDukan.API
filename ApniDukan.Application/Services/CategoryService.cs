@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using ApniDukan.Application.IServices;
 using ApniDukan.Application.RepoInterface;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Category;
 using ApniDukan.Domain.Models;
 using FluentValidation;
@@ -31,14 +31,14 @@ namespace ApniDukan.Application.Services
             this.httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<ServiceResponse<AddCategoryResponse>> AddCategory(AddCategoryRequest categoryRequest, CancellationToken cancellationToken)
+        public async Task<HttpResponse<AddCategoryResponse>> AddCategory(AddCategoryRequest categoryRequest, CancellationToken cancellationToken)
         {
             // 1. Validate request
             var validateRequest = await categoryValidator.ValidateAsync(categoryRequest, cancellationToken);
             if (!validateRequest.IsValid)
             {
                 var errorMessage = string.Join(", ", validateRequest.Errors.Select(e => e.ErrorMessage));
-                return ServiceResponse<AddCategoryResponse>.FailureResponse(errorMessage, (int)HttpStatusCode.BadRequest);
+                return HttpResponse<AddCategoryResponse>.FailureResponse(errorMessage, (int)HttpStatusCode.BadRequest);
             }
 
             // 2. Read userId from the token
@@ -52,12 +52,12 @@ namespace ApniDukan.Application.Services
             // 4. Shop-owner check role
             if (!isAdmin && (shop == null || shop.ShopOwnerId != userId))
             {
-                return ServiceResponse<AddCategoryResponse>.FailureResponse("You are not an authorized Shop Owner please check your credentials", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<AddCategoryResponse>.FailureResponse("You are not an authorized Shop Owner please check your credentials", (int)HttpStatusCode.Forbidden);
             }
 
             if (shop == null)
             {
-                return ServiceResponse<AddCategoryResponse>.FailureResponse("Shop Not found", (int)HttpStatusCode.NotFound);
+                return HttpResponse<AddCategoryResponse>.FailureResponse("Shop Not found", (int)HttpStatusCode.NotFound);
             }
 
             // 5. Create category
@@ -77,7 +77,7 @@ namespace ApniDukan.Application.Services
                 Description = category.Description
             };
 
-            return ServiceResponse<AddCategoryResponse>.SuccessResponse(response, "Category Added Successfully", (int)HttpStatusCode.Created);
+            return HttpResponse<AddCategoryResponse>.SuccessResponse(response, "Category Added Successfully", (int)HttpStatusCode.Created);
         }
     }
 }

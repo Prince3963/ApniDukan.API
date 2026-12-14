@@ -1,7 +1,7 @@
 using System.Net;
 using ApniDukan.Application.IServices;
 using ApniDukan.Application.RepoInterface;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Common;
 using ApniDukan.Domain.DTOs.User;
 using ApniDukan.Domain.ENUMs;
@@ -18,11 +18,11 @@ namespace ApniDukan.Application.Services
             this.userRepo = userRepo;
         }
 
-        public async Task<ServiceResponse<PagedResponse<UserResponse>>> GetAllUsers(UserFilterRequest? filter = null, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<PagedResponse<UserResponse>>> GetAllUsers(UserFilterRequest? filter = null, CancellationToken cancellationToken = default)
         {
             if (filter?.Month is < 1 or > 12)
             {
-                return ServiceResponse<PagedResponse<UserResponse>>.FailureResponse(
+                return HttpResponse<PagedResponse<UserResponse>>.FailureResponse(
                     "Month must be between 1 and 12.",
                     (int)HttpStatusCode.BadRequest);
             }
@@ -100,24 +100,24 @@ namespace ApniDukan.Application.Services
                 EndItem = endItem
             };
 
-            return ServiceResponse<PagedResponse<UserResponse>>.SuccessResponse(
+            return HttpResponse<PagedResponse<UserResponse>>.SuccessResponse(
                 pagedResponse,
                 "Users retrieved successfully.",
                 (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<string>> SoftDeleteUser(int id, bool isDeleted, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<string>> SoftDeleteUser(int id, bool isDeleted, CancellationToken cancellationToken = default)
         {
             var users = await userRepo.GetAllAsync(cancellationToken);
             var user = users.FirstOrDefault(u => u.Id == id);
             if (user == null)
             {
-                return ServiceResponse<string>.FailureResponse("User not found.", (int)HttpStatusCode.NotFound);
+                return HttpResponse<string>.FailureResponse("User not found.", (int)HttpStatusCode.NotFound);
             }
 
             if (user.Role == UserRole.Admin)
             {
-                return ServiceResponse<string>.FailureResponse("Cannot delete Admin user.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<string>.FailureResponse("Cannot delete Admin user.", (int)HttpStatusCode.Forbidden);
             }
 
             user.IsDeleted = isDeleted;
@@ -127,21 +127,21 @@ namespace ApniDukan.Application.Services
             await userRepo.Update(user, cancellationToken);
 
             var message = isDeleted ? "User soft deleted successfully." : "User restored successfully.";
-            return ServiceResponse<string>.SuccessResponse("1", message, (int)HttpStatusCode.OK);
+            return HttpResponse<string>.SuccessResponse("1", message, (int)HttpStatusCode.OK);
         }
 
-        public async Task<ServiceResponse<string>> UpdateUserStatus(int id, bool isActive, CancellationToken cancellationToken = default)
+        public async Task<HttpResponse<string>> UpdateUserStatus(int id, bool isActive, CancellationToken cancellationToken = default)
         {
             var user = await userRepo.GetByIdAsync(id, cancellationToken);
 
             if (user == null)
             {
-                return ServiceResponse<string>.FailureResponse("User not found.",(int)HttpStatusCode.NotFound);
+                return HttpResponse<string>.FailureResponse("User not found.",(int)HttpStatusCode.NotFound);
             }
 
             if (user.Role == UserRole.Admin)
             {
-                return ServiceResponse<string>.FailureResponse("Cannot delete Admin user.", (int)HttpStatusCode.Forbidden);
+                return HttpResponse<string>.FailureResponse("Cannot delete Admin user.", (int)HttpStatusCode.Forbidden);
             }
 
             user.IsActive = isActive;
@@ -150,7 +150,7 @@ namespace ApniDukan.Application.Services
             await userRepo.Update(user, cancellationToken);
 
             var message = isActive ? "User activated successfully." : "User deactivated successfully.";
-            return ServiceResponse<string>.SuccessResponse("1", message, (int)HttpStatusCode.OK);
+            return HttpResponse<string>.SuccessResponse("1", message, (int)HttpStatusCode.OK);
         }
     }
 }

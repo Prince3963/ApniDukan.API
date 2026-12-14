@@ -5,7 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Auth;
 using ApniDukan.Domain.DTOs.Common;
 using ApniDukan.Domain.DTOs.User;
@@ -44,7 +44,7 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
             CurrentAddress = "Surat"
         };
         var response = await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminRegisterResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<AdminRegisterResponse>>();
         return result!.Data!.Token;
     }
 
@@ -67,7 +67,7 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
             Email = email,
             Password = "Customer@12345"
         });
-        var loginResult = await loginResp.Content.ReadFromJsonAsync<ServiceResponse<LoginResponse>>();
+        var loginResult = await loginResp.Content.ReadFromJsonAsync<HttpResponse<LoginResponse>>();
         return loginResult!.Data!.Token;
     }
 
@@ -131,7 +131,7 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
         var response = await _client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<PagedResponse<UserResponse>>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<PagedResponse<UserResponse>>>();
         Assert.NotNull(result?.Data);
         Assert.DoesNotContain(result.Data.Items, u => u.Role == UserRole.Admin.ToString());
         Assert.Single(result.Data.Items);
@@ -179,7 +179,7 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
         var page1Resp = await _client.SendAsync(page1Req);
         Assert.Equal(HttpStatusCode.OK, page1Resp.StatusCode);
 
-        var page1 = (await page1Resp.Content.ReadFromJsonAsync<ServiceResponse<PagedResponse<UserResponse>>>())!.Data!;
+        var page1 = (await page1Resp.Content.ReadFromJsonAsync<HttpResponse<PagedResponse<UserResponse>>>())!.Data!;
         Assert.Equal(20, page1.PageSize);
         Assert.Equal(25, page1.TotalCount);
         Assert.Equal(2, page1.TotalPages);
@@ -195,7 +195,7 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
         var page2Resp = await _client.SendAsync(page2Req);
         Assert.Equal(HttpStatusCode.OK, page2Resp.StatusCode);
 
-        var page2 = (await page2Resp.Content.ReadFromJsonAsync<ServiceResponse<PagedResponse<UserResponse>>>())!.Data!;
+        var page2 = (await page2Resp.Content.ReadFromJsonAsync<HttpResponse<PagedResponse<UserResponse>>>())!.Data!;
         Assert.Equal(5, page2.Items.Count);
         Assert.Equal(21, page2.StartItem);
         Assert.Equal(25, page2.EndItem);

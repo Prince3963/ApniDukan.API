@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ApniDukan.Application.IServices;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Auth;
 using ApniDukan.Tests.Factories;
 using Microsoft.AspNetCore.Hosting;
@@ -37,7 +37,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
     }
 
     [Fact]
-    public async Task UnhandledException_InDevelopment_Returns500WithServiceResponseAndMessage()
+    public async Task UnhandledException_InDevelopment_Returns500WithHttpResponseAndMessage()
     {
         // Arrange
         using var client = CreateClientWithThrowingAuthService(
@@ -54,7 +54,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
         // Assert
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<object>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<object>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Equal(500, result.StatusCode);
@@ -79,7 +79,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
         // Assert
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<object>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<object>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Equal(500, result.StatusCode);
@@ -87,7 +87,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
     }
 
     [Fact]
-    public async Task KeyNotFoundException_InProduction_Returns404WithServiceResponse()
+    public async Task KeyNotFoundException_InProduction_Returns404WithHttpResponse()
     {
         // Arrange
         using var client = CreateClientWithThrowingAuthService(
@@ -104,7 +104,7 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<object>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<object>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Equal(404, result.StatusCode);
@@ -120,25 +120,25 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
             _exception = exception;
         }
 
-        public Task<ServiceResponse<AdminRegisterResponse>> RegisterAdmin(AdminRegisterRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<AdminRegisterResponse>>(_exception);
+        public Task<HttpResponse<AdminRegisterResponse>> RegisterAdmin(AdminRegisterRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<AdminRegisterResponse>>(_exception);
 
-        public Task<ServiceResponse<AdminLoginResponse>> LoginAdmin(AdminLoginRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<AdminLoginResponse>>(_exception);
+        public Task<HttpResponse<AdminLoginResponse>> LoginAdmin(AdminLoginRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<AdminLoginResponse>>(_exception);
 
-        public Task<ServiceResponse<ShopOwnerRegisterResponse>> RegisterShopOwners(ShopOwnerRegisterRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<ShopOwnerRegisterResponse>>(_exception);
+        public Task<HttpResponse<ShopOwnerRegisterResponse>> RegisterShopOwners(ShopOwnerRegisterRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<ShopOwnerRegisterResponse>>(_exception);
 
-        public Task<ServiceResponse<UserRegisterResponse>> RegisterUser(UserRegisterRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<UserRegisterResponse>>(_exception);
+        public Task<HttpResponse<UserRegisterResponse>> RegisterUser(UserRegisterRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<UserRegisterResponse>>(_exception);
 
-        public Task<ServiceResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<LoginResponse>>(_exception);
+        public Task<HttpResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<LoginResponse>>(_exception);
 
-        public Task<ServiceResponse<string>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<string>>(_exception);
+        public Task<HttpResponse<string>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<string>>(_exception);
 
-        public Task<ServiceResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default)
-            => Task.FromException<ServiceResponse<string>>(_exception);
+        public Task<HttpResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<string>>(_exception);
     }
 }

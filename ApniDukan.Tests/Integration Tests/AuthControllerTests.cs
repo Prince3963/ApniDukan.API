@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Auth;
 using ApniDukan.Domain.ENUMs;
 using ApniDukan.Domain.Models;
@@ -68,7 +68,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     {
         var adminRequest = ValidAdminRequest();
         var response = await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminRegisterResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<AdminRegisterResponse>>();
         return result!.Data!.Token;
     }
 
@@ -99,7 +99,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminRegisterResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<AdminRegisterResponse>>();
         Assert.NotNull(result);
         Assert.True(result.Success);
         Assert.Equal("Admin registered successfully.", result.Message);
@@ -121,7 +121,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<object>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<object>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Equal(401, result.StatusCode);
@@ -149,7 +149,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<AdminLoginResponse>>();
         Assert.NotNull(result);
         Assert.True(result.Success);
         Assert.Equal("Admin logged in successfully.", result.Message);
@@ -179,7 +179,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<AdminLoginResponse>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Equal("Invalid email or password.", result.Message);
@@ -200,7 +200,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<AdminLoginResponse>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Equal("Invalid email or password.", result.Message);
@@ -217,7 +217,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
 
         var loginResponse = await _client.PostAsJsonAsync("/api/Auth/login/admin", new { Email = email, Password = password });
-        var loginResult = await loginResponse.Content.ReadFromJsonAsync<ServiceResponse<AdminLoginResponse>>();
+        var loginResult = await loginResponse.Content.ReadFromJsonAsync<HttpResponse<AdminLoginResponse>>();
         var loginToken = loginResult!.Data!.Token;
 
         // Act: Use login token to register a shop owner
@@ -244,7 +244,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var result = await response.Content.ReadFromJsonAsync<ServiceResponse<ShopOwnerRegisterResponse>>();
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<ShopOwnerRegisterResponse>>();
         Assert.NotNull(result);
         Assert.True(result.Success);
         Assert.Equal("Shop owner registered successfully.", result.Message);
@@ -455,7 +455,7 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, secondResponse.StatusCode);
 
-        var result = await secondResponse.Content.ReadFromJsonAsync<ServiceResponse<ShopOwnerRegisterResponse>>();
+        var result = await secondResponse.Content.ReadFromJsonAsync<HttpResponse<ShopOwnerRegisterResponse>>();
         Assert.NotNull(result);
         Assert.False(result.Success);
         Assert.Contains("already registered", result.Message, StringComparison.OrdinalIgnoreCase);

@@ -4,21 +4,21 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ApniDukan.Application.ServiceResponse
+namespace ApniDukan.Application.HttpResponse
 {
-    public class ServiceResponse<T>
+    public class HttpResponse<T>
     {
         public T? Data { get; set; }
         public string? Message { get; set; }
         public bool? Success { get; set; }
         public int StatusCode { get; set; }
 
-        public static ServiceResponse<T> SuccessResponse(
+        public static HttpResponse<T> SuccessResponse(
             T data,
             string message,
             int statusCode = 200)
         {
-            return new ServiceResponse<T>
+            return new HttpResponse<T>
             {
                 Data = data,
                 Message = message,
@@ -27,11 +27,11 @@ namespace ApniDukan.Application.ServiceResponse
             };
         }
 
-        public static ServiceResponse<T> FailureResponse(
+        public static HttpResponse<T> FailureResponse(
             string message,
             int statusCode = 400)
         {
-            return new ServiceResponse<T>
+            return new HttpResponse<T>
             {
                 Data = default,
                 Message = message,

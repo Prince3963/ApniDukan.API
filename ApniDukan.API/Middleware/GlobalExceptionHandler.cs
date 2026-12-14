@@ -1,11 +1,11 @@
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace ApniDukan.API.Middleware
 {
     /// <summary>
     /// Catches unhandled exceptions across the HTTP request pipeline, logs them,
-    /// and returns a consistent <see cref="ServiceResponse{T}"/> JSON payload.
+    /// and returns a consistent <see cref="HttpResponse{T}"/> JSON payload.
     /// </summary>
     public sealed class GlobalExceptionHandler : IExceptionHandler
     {
@@ -63,7 +63,7 @@ namespace ApniDukan.API.Middleware
             httpContext.Response.StatusCode = statusCode;
             httpContext.Response.ContentType = "application/json";
 
-            var response = ServiceResponse<object>.FailureResponse(message, statusCode);
+            var response = HttpResponse<object>.FailureResponse(message, statusCode);
             await httpContext.Response.WriteAsJsonAsync(response, cancellationToken);
 
             return true;

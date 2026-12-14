@@ -1,7 +1,7 @@
 using System.Text;
 using ApniDukan.API;
 using ApniDukan.API.Middleware;
-using ApniDukan.Application.ServiceResponse;
+using ApniDukan.Application.HttpResponse;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -42,7 +42,7 @@ builder.Services.AddAuthentication(options =>
         ClockSkew = TimeSpan.Zero
     };
 
-    // Return structured ServiceResponse for 401 Unauthorized and 403 Forbidden
+    // Return structured HttpResponse for 401 Unauthorized and 403 Forbidden
     options.Events = new JwtBearerEvents
     {
         OnChallenge = async context =>
@@ -51,7 +51,7 @@ builder.Services.AddAuthentication(options =>
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             context.Response.ContentType = "application/json";
 
-            var response = ServiceResponse<object>.FailureResponse(
+            var response = HttpResponse<object>.FailureResponse(
                 "You are not authorized to access this resource. Please provide a valid Bearer token.",
                 StatusCodes.Status401Unauthorized);
 
@@ -62,7 +62,7 @@ builder.Services.AddAuthentication(options =>
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             context.Response.ContentType = "application/json";
 
-            var response = ServiceResponse<object>.FailureResponse(
+            var response = HttpResponse<object>.FailureResponse(
                 "Access denied. You do not have permission to access this resource. Admin role is required.",
                 StatusCodes.Status403Forbidden);
 
