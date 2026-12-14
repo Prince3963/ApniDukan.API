@@ -15,6 +15,8 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddApiDI(builder.Configuration);
 
+builder.Services.AddHttpContextAccessor();
+
 // Configure JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["Secret"] ?? "YourSuperSecretKeyApniDukanApp2026!MustBeLongEnoughForHmacSha256";
