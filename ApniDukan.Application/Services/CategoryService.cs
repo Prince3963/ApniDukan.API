@@ -31,53 +31,66 @@ namespace ApniDukan.Application.Services
             this.httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<HttpResponse<AddCategoryResponse>> AddCategory(AddCategoryRequest categoryRequest, CancellationToken cancellationToken)
+        public async Task<HttpResponse<CategoryResponse>> AddCategory(AddCategoryRequest categoryRequest, CancellationToken cancellationToken)
         {
-            // 1. Validate request
-            var validateRequest = await categoryValidator.ValidateAsync(categoryRequest, cancellationToken);
-            if (!validateRequest.IsValid)
+            try
             {
-                var errorMessage = string.Join(", ", validateRequest.Errors.Select(e => e.ErrorMessage));
-                return HttpResponse<AddCategoryResponse>.FailureResponse(errorMessage, (int)HttpStatusCode.BadRequest);
+                // 1. Validate request
+                var validateRequest = await categoryValidator.ValidateAsync(categoryRequest, cancellationToken);
+                if (!validateRequest.IsValid)
+                {
+                    var errorMessage = string.Join(", ", validateRequest.Errors.Select(e => e.ErrorMessage));
+                    return HttpResponse<CategoryResponse>.FailureResponse(errorMessage, (int)HttpStatusCode.BadRequest);
+                }
+
+                // 2. Read userId from the token
+                var user = httpContextAccessor.HttpContext.User;
+                var isAdmin = user?.IsInRole("Admin") == true;
+                int.TryParse(user?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId);
+
+                // 3. load Shop
+                var shop = await shopRepo.GetByIdAsync(categoryRequest.ShopId, cancellationToken);
+
+                // 4. Shop-owner check role
+                if (!isAdmin && (shop == null || shop.ShopOwnerId != userId))
+                {
+                    return HttpResponse<CategoryResponse>.FailureResponse("You are not an authorized Shop Owner please check your credentials", (int)HttpStatusCode.Forbidden);
+                }
+
+                if (shop == null)
+                {
+                    return HttpResponse<CategoryResponse>.FailureResponse("Shop Not found", (int)HttpStatusCode.NotFound);
+                }
+
+                // 5. Create category
+                var category = new Category
+                {
+                    Name = categoryRequest.Name,
+                    Description = categoryRequest.Description,
+                    ShopId = shop.Id
+                };
+
+                await categoryRepo.AddAsync(category, cancellationToken);
+
+                // 6. Prepare response
+                var response = new CategoryResponse
+                {
+                    Name = category.Name,
+                    Description = category.Description
+                };
+
+                return HttpResponse<CategoryResponse>.SuccessResponse(response, "Category Added Successfully", (int)HttpStatusCode.Created);
             }
-
-            // 2. Read userId from the token
-            var user = httpContextAccessor.HttpContext.User;
-            var isAdmin = user?.IsInRole("Admin") == true;
-            int.TryParse(user?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId);
-
-            // 3. load Shop
-            var shop = await shopRepo.GetByIdAsync(categoryRequest.ShopId, cancellationToken);
-
-            // 4. Shop-owner check role
-            if (!isAdmin && (shop == null || shop.ShopOwnerId != userId))
+            catch(Exception ex)
             {
-                return HttpResponse<AddCategoryResponse>.FailureResponse("You are not an authorized Shop Owner please check your credentials", (int)HttpStatusCode.Forbidden);
+                Console.WriteLine($"Error in AddCategory: {ex.Message}");
+                return HttpResponse<CategoryResponse>.FailureResponse("An unexpected error occurred. Please try again later.", (int)HttpStatusCode.InternalServerError);
             }
+        }
 
-            if (shop == null)
-            {
-                return HttpResponse<AddCategoryResponse>.FailureResponse("Shop Not found", (int)HttpStatusCode.NotFound);
-            }
-
-            // 5. Create category
-            var category = new Category
-            {
-                Name = categoryRequest.Name,
-                Description = categoryRequest.Description,
-                ShopId = shop.Id
-            };
-
-            await categoryRepo.AddAsync(category, cancellationToken);
-
-            // 6. Prepare response
-            var response = new AddCategoryResponse
-            {
-                Name = category.Name,
-                Description = category.Description
-            };
-
-            return HttpResponse<AddCategoryResponse>.SuccessResponse(response, "Category Added Successfully", (int)HttpStatusCode.Created);
+        public Task<HttpResponse<CategoryResponse>> GetCategory()
+        {
+            throw new NotImplementedException();
         }
     }
 }

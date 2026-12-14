@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace ApniDukan.Domain.DTOs.Category
 {
-    public class AddCategoryResponse
+    public class CategoryResponse
     {
         public string Name { get; set; }
         public string? Description { get; set; }

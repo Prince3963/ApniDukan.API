@@ -8,7 +8,7 @@ using FluentValidation;
 
 namespace ApniDukan.Application.Validator.Category
 {
-    public class AddCategoryResponseValidator : AbstractValidator<AddCategoryResponse>
+    public class AddCategoryResponseValidator : AbstractValidator<CategoryResponse>
     {
         public AddCategoryResponseValidator()
         {
