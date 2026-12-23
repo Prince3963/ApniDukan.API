@@ -7,6 +7,6 @@ namespace ApniDukan.Application.IServices
     {
         Task<HttpResponse<CategoryResponse>> AddCategory(AddCategoryRequest categoryRequest, CancellationToken cancellationToken);
 
-        Task<HttpResponse<CategoryResponse>> GetCategory();
+        Task<List<HttpResponse<CategoryResponse>>> GetCategory(CancellationToken cancellationToken);
     }
 }

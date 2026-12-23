@@ -83,14 +83,23 @@ namespace ApniDukan.Application.Services
             }
             catch(Exception ex)
             {
-                Console.WriteLine($"Error in AddCategory: {ex.Message}");
+                Console.WriteLine($"Error in Add Category: {ex.Message}");
                 return HttpResponse<CategoryResponse>.FailureResponse("An unexpected error occurred. Please try again later.", (int)HttpStatusCode.InternalServerError);
             }
         }
 
-        public Task<HttpResponse<CategoryResponse>> GetCategory()
+        public async Task<HttpResponse<List<CategoryResponse>>> GetCategory(CancellationToken cancellationToken)
         {
-            throw new NotImplementedException();
+            try
+            {
+                var categories = await categoryRepo.GetAllAsync(cancellationToken);
+                return HttpResponse<List<CategoryResponse>>.SuccessResponse(categories, "Category Retrieved Successfully", (int)HttpStatusCode.OK);
+            }
+            catch(Exception ex)
+            {
+                Console.WriteLine($"Error in Get Category: {ex.Message}");
+                return HttpResponse<List<CategoryResponse>>.FailureResponse("An unexpected error occurred. Please try again later.", (int)HttpStatusCode.InternalServerError);
+            }
         }
     }
 }

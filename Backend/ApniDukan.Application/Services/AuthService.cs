@@ -8,6 +8,7 @@ using ApniDukan.Domain.ENUMs;
 using ApniDukan.Domain.Models;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 
 namespace ApniDukan.Application.Services
 {
@@ -26,6 +27,7 @@ namespace ApniDukan.Application.Services
         private readonly IValidator<ResetPasswordRequest> resetPasswordValidator;
         private readonly IJwtTokenGenerator jwtTokenGenerator;
         private readonly IEmailService emailService;
+        private readonly ILogger<AuthService> logger;
 
         public AuthService(
             IGenericRepo<Shop> shopOwnerRepo,
@@ -40,7 +42,8 @@ namespace ApniDukan.Application.Services
             IValidator<ForgotPasswordRequest> forgotPasswordValidator,
             IValidator<ResetPasswordRequest> resetPasswordValidator,
             IJwtTokenGenerator jwtTokenGenerator,
-            IEmailService emailService)
+            IEmailService emailService,
+            ILogger<AuthService> logger)
         {
             this.shopOwnerRepo = shopOwnerRepo;
             this.passwordHasher = passwordHasher;
@@ -55,6 +58,7 @@ namespace ApniDukan.Application.Services
             this.resetPasswordValidator = resetPasswordValidator;
             this.jwtTokenGenerator = jwtTokenGenerator;
             this.emailService = emailService;
+            this.logger = logger;
         }
 
         public async Task<HttpResponse<AdminLoginResponse>> LoginAdmin(AdminLoginRequest request, CancellationToken cancellationToken = default)
@@ -426,6 +430,7 @@ namespace ApniDukan.Application.Services
                 var subject = "Forgot Your Password - ApniDukan";
                 var body = emailService.CreateResetPasswordEmailBody(user.Email, token);
                 await emailService.SendEmailAsync(user.Email, subject, body, cancellationToken);
+            logger.LogInformation("Password reset email sent to {Email}", user.Email);
 
                 return HttpResponse<string>.SuccessResponse("1", "Forgot password link sent to your email.", (int)HttpStatusCode.OK);
             }

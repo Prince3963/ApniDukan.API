@@ -670,4 +670,29 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task ForgotPassword_WithDeactivatedUser_ReturnsForbidden()
+    {
+        // Arrange
+        var email = $"inactive{Guid.NewGuid():N}@test.com";
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", ValidAdminRequest(email));
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Set<User>().FirstAsync(x => x.Email == email);
+            user.IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/forgot-password", new ForgotPasswordRequest
+        {
+            Email = email
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 }

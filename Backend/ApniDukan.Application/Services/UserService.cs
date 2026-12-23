@@ -6,16 +6,19 @@ using ApniDukan.Domain.DTOs.Common;
 using ApniDukan.Domain.DTOs.User;
 using ApniDukan.Domain.ENUMs;
 using ApniDukan.Domain.Models;
+using Microsoft.Extensions.Logging;
 
 namespace ApniDukan.Application.Services
 {
     public class UserService : IUserService
     {
         private readonly IGenericRepo<User> userRepo;
+        private readonly ILogger<UserService> logger;
 
-        public UserService(IGenericRepo<User> userRepo)
+        public UserService(IGenericRepo<User> userRepo, ILogger<UserService> logger)
         {
             this.userRepo = userRepo;
+            this.logger = logger;
         }
 
         public async Task<HttpResponse<PagedResponse<UserResponse>>> GetAllUsers(UserFilterRequest? filter = null, CancellationToken cancellationToken = default)

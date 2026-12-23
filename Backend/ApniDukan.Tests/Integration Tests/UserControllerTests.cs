@@ -347,4 +347,95 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
         var response = await _client.SendAsync(request);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task SoftDeleteUser_WithAdminToken_RestoresSoftDeletedUser()
+    {
+        var token = await GetAdminTokenAsync();
+        int userId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = new User
+            {
+                Name = $"RestoreUser_{Guid.NewGuid():N}",
+                Email = $"restore_{Guid.NewGuid():N}@test.com",
+                PasswordHash = "hash",
+                PhoneNumber = "9876543210",
+                CurrentAddress = "Surat",
+                Role = UserRole.ShopOwner,
+                Document = DocumentsType.Aadharcard,
+                IsDeleted = true,
+                DeletedAt = DateTime.UtcNow.AddHours(-1)
+            };
+            db.Set<User>().Add(user);
+            await db.SaveChangesAsync();
+            userId = user.Id;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/User/{userId}/delete")
+        {
+            Content = JsonContent.Create(new { IsDeleted = false })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var restored = await db.Set<User>().FindAsync(userId);
+            Assert.NotNull(restored);
+            Assert.False(restored.IsDeleted);
+            Assert.Null(restored.DeletedAt);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateUserStatus_ForAdminUser_ReturnsForbidden()
+    {
+        var token = await GetAdminTokenAsync();
+        int adminId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var admin = await db.Set<User>().FirstAsync(u => u.Role == UserRole.Admin);
+            adminId = admin.Id;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/User/{adminId}/status")
+        {
+            Content = JsonContent.Create(new { IsActive = false })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SoftDeleteUser_ForAdminUser_ReturnsForbidden()
+    {
+        var token = await GetAdminTokenAsync();
+        int adminId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var admin = await db.Set<User>().FirstAsync(u => u.Role == UserRole.Admin);
+            adminId = admin.Id;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/User/{adminId}/delete")
+        {
+            Content = JsonContent.Create(new { IsDeleted = true })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 }
