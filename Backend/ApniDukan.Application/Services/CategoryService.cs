@@ -93,7 +93,15 @@ namespace ApniDukan.Application.Services
             try
             {
                 var categories = await categoryRepo.GetAllAsync(cancellationToken);
-                return HttpResponse<List<CategoryResponse>>.SuccessResponse(categories, "Category Retrieved Successfully", (int)HttpStatusCode.OK);
+                var response = categories
+                    .Where(c => !c.IsDeleted)
+                    .Select(c => new CategoryResponse
+                    {
+                        Name = c.Name,
+                        Description = c.Description
+                    })
+                    .ToList();
+                return HttpResponse<List<CategoryResponse>>.SuccessResponse(response, "Category Retrieved Successfully", (int)HttpStatusCode.OK);
             }
             catch(Exception ex)
             {
