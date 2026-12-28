@@ -351,10 +351,10 @@ namespace ApniDukan.Application.Services
                     return HttpResponse<LoginResponse>.FailureResponse("Invalid email or password.", (int)HttpStatusCode.BadRequest);
                 }
 
-                // 3. Only allow Customer and ShopOwner roles via this endpoint
-                if (user.Role != UserRole.Customer && user.Role != UserRole.ShopOwner)
+                // 3. Ensure user has a recognized role (Admin, ShopOwner, or Customer)
+                if (user.Role != UserRole.Admin && user.Role != UserRole.ShopOwner && user.Role != UserRole.Customer)
                 {
-                    return HttpResponse<LoginResponse>.FailureResponse("Access denied. Use the admin login endpoint.", (int)HttpStatusCode.Forbidden);
+                    return HttpResponse<LoginResponse>.FailureResponse("Access denied. Invalid user role.", (int)HttpStatusCode.Forbidden);
                 }
 
                 // 4. Check if user is active
