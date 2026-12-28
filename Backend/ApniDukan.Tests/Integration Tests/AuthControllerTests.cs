@@ -695,4 +695,96 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    // =========================================================================
+    // UNIFIED LOGIN (/api/Auth/login) TESTS
+    // =========================================================================
+
+    [Fact]
+    public async Task UnifiedLogin_WithAdminCredentials_ReturnsOkWithAdminRoleAndToken()
+    {
+        var email = $"unified_admin_{Guid.NewGuid():N}@test.com";
+        var password = "Password@1234";
+        var adminRequest = ValidAdminRequest(email);
+        adminRequest["Password"] = password;
+        await _client.PostAsJsonAsync("/api/Auth/register/admin", adminRequest);
+
+        var response = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<LoginResponse>>();
+        Assert.NotNull(result);
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.Equal("Admin", result.Data.Role);
+        Assert.False(string.IsNullOrWhiteSpace(result.Data.Token));
+    }
+
+    [Fact]
+    public async Task UnifiedLogin_WithCustomerCredentials_ReturnsOkWithCustomerRoleAndToken()
+    {
+        var email = $"unified_user_{Guid.NewGuid():N}@test.com";
+        var password = "Password@1234";
+        var userRequest = ValidAdminRequest(email);
+        userRequest["Password"] = password;
+        await _client.PostAsJsonAsync("/api/Auth/register/user", userRequest);
+
+        var response = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<LoginResponse>>();
+        Assert.NotNull(result);
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.Equal("Customer", result.Data.Role);
+        Assert.False(string.IsNullOrWhiteSpace(result.Data.Token));
+    }
+
+    [Fact]
+    public async Task UnifiedLogin_WithShopOwnerCredentials_ReturnsOkWithShopOwnerRoleAndToken()
+    {
+        var shopOwnerRequest = ValidRequest();
+        var email = shopOwnerRequest["Email"]!.ToString()!;
+        var password = shopOwnerRequest["Password"]!.ToString()!;
+        await Register(shopOwnerRequest);
+
+        var response = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<LoginResponse>>();
+        Assert.NotNull(result);
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.Equal("ShopOwner", result.Data.Role);
+        Assert.False(string.IsNullOrWhiteSpace(result.Data.Token));
+    }
+
+    [Fact]
+    public async Task UnifiedLogin_WithIncorrectPassword_ReturnsBadRequest()
+    {
+        var email = $"unified_badpass_{Guid.NewGuid():N}@test.com";
+        var userRequest = ValidAdminRequest(email);
+        userRequest["Password"] = "Password@1234";
+        await _client.PostAsJsonAsync("/api/Auth/register/user", userRequest);
+
+        var response = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = "WrongPassword@123"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }
