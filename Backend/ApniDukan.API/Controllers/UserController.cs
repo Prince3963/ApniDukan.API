@@ -1,3 +1,4 @@
+using ApniDukan.API.Filters;
 using ApniDukan.Application.IServices;
 using ApniDukan.Domain.DTOs.User;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,7 @@ namespace ApniDukan.API.Controllers
         }
 
         [HttpGet]
+        [Debounce(300)]
         public async Task<IActionResult> GetAllUsers([FromQuery] UserFilterRequest filter, CancellationToken cancellationToken)
         {
             var result = await userService.GetAllUsers(filter, cancellationToken);

@@ -1,4 +1,4 @@
-﻿using ApniDukan.Application.HttpResponse;
+using ApniDukan.Application.HttpResponse;
 using ApniDukan.Domain.DTOs.Category;
 
 namespace ApniDukan.Application.IServices
@@ -7,6 +7,6 @@ namespace ApniDukan.Application.IServices
     {
         Task<HttpResponse<CategoryResponse>> AddCategory(AddCategoryRequest categoryRequest, CancellationToken cancellationToken);
 
-        Task<HttpResponse<List<CategoryResponse>>> GetCategory(CancellationToken cancellationToken);
+        Task<HttpResponse<List<CategoryResponse>>> GetAllCategory(int? shopId, CancellationToken cancellationToken);
     }
 }

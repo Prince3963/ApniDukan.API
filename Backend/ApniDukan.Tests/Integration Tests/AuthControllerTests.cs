@@ -787,4 +787,76 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task RegisterShopOwner_WithCustomerToken_ReturnsForbidden()
+    {
+        // Arrange
+        var customerEmail = $"cust_auth_{Guid.NewGuid():N}@test.com";
+        var customerReq = ValidAdminRequest(customerEmail);
+        customerReq["Password"] = "Customer@1234";
+        await _client.PostAsJsonAsync("/api/Auth/register/user", customerReq);
+
+        var loginResp = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = customerEmail,
+            Password = "Customer@1234"
+        });
+        var customerToken = (await loginResp.Content.ReadFromJsonAsync<HttpResponse<LoginResponse>>())!.Data!.Token;
+
+        // Act
+        var response = await Register(ValidRequest(), customerToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegisterUser_WithValidData_ReturnsOkAndCreatesCustomer()
+    {
+        // Arrange
+        var email = $"newcust_{Guid.NewGuid():N}@test.com";
+        var request = new
+        {
+            Name = "Customer User",
+            Email = email,
+            Password = "Customer@1234",
+            PhoneNumber = "9876543210",
+            CurrentAddress = "Surat"
+        };
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/Auth/register/user", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<UserRegisterResponse>>();
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
+        Assert.NotNull(result.Data);
+        Assert.Equal("Customer", result.Data!.Role);
+        Assert.Equal(email, result.Data.Email);
+    }
+
+    [Fact]
+    public async Task RegisterUser_WithDuplicateEmail_ReturnsBadRequest()
+    {
+        // Arrange
+        var email = $"dupcust_{Guid.NewGuid():N}@test.com";
+        var request = new
+        {
+            Name = "Customer User",
+            Email = email,
+            Password = "Customer@1234",
+            PhoneNumber = "9876543210",
+            CurrentAddress = "Surat"
+        };
+        await _client.PostAsJsonAsync("/api/Auth/register/user", request);
+
+        // Act
+        var duplicateResponse = await _client.PostAsJsonAsync("/api/Auth/register/user", request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, duplicateResponse.StatusCode);
+    }
 }

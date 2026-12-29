@@ -1,4 +1,5 @@
-﻿using ApniDukan.Application.IServices;
+using ApniDukan.API.Filters;
+using ApniDukan.Application.IServices;
 using ApniDukan.Domain.DTOs.Category;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -23,11 +24,16 @@ namespace ApniDukan.API.Controllers
         public async Task<IActionResult> AddCategory([FromBody] AddCategoryRequest request, CancellationToken cancellationToken)
         {
             var result = await categoryService.AddCategory(request, cancellationToken);
-            if (result.Success != true)
-            {
-                return StatusCode(result.StatusCode, result);
-            }
-            return Ok(result);
+            return StatusCode(result.StatusCode, result);
+        }
+
+        [Authorize(Roles = "ShopOwner,Customer,Admin")]
+        [HttpGet("GetAllCategory")]
+        [Debounce(300)]
+        public async Task<IActionResult> GetAllCategory([FromQuery] int? shopId, CancellationToken cancellationToken)
+        {
+            var result = await categoryService.GetAllCategory(shopId, cancellationToken);
+            return StatusCode(result.StatusCode, result);
         }
     }
 }

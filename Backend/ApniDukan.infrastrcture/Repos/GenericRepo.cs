@@ -23,6 +23,12 @@ namespace ApniDukan.Infrastrcture.Repo
             return result;
         }
 
+        public async Task<IReadOnlyList<T>> GetAllByConditionAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
+        {
+            var result = await dbSet.AsNoTracking().Where(predicate).ToListAsync(cancellationToken);
+            return result;
+        }
+
         public async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
         {
             await dbSet.AddAsync(entity, cancellationToken);
@@ -50,7 +56,7 @@ namespace ApniDukan.Infrastrcture.Repo
         public async Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             var existEntity = await dbSet.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (existEntity.IsDeleted || existEntity == null)
+            if (existEntity == null || existEntity.IsDeleted)
             {
                 return null;
             }

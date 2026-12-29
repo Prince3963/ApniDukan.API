@@ -439,4 +439,159 @@ public class UserControllerTests : IClassFixture<CustomWebApplicationFactory>
         var response = await _client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    [Fact]
+    public async Task GetAllUsers_WithShopOwnerToken_ReturnsForbidden()
+    {
+        // Arrange
+        var adminToken = await GetAdminTokenAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var email = $"owner_usr_{tag}@test.com";
+        using var regReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/register/shop-owner")
+        {
+            Content = JsonContent.Create(new
+            {
+                Name = $"Owner {tag}",
+                Email = email,
+                Password = "Owner@12345",
+                PhoneNumber = "9876543210",
+                CurrentAddress = "Surat",
+                ShopName = $"Shop {tag}",
+                ShopDescription = "Shop Description",
+                ShopAddress = "Surat"
+            })
+        };
+        regReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        await _client.SendAsync(regReq);
+
+        var loginResp = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = "Owner@12345"
+        });
+        var ownerToken = (await loginResp.Content.ReadFromJsonAsync<HttpResponse<LoginResponse>>())!.Data!.Token;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/User");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAllUsers_WithRoleAndYearFilters_ReturnsMatchingUsers()
+    {
+        // Arrange
+        var token = await GetAdminTokenAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var targetYear = DateTime.UtcNow.Year;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Set<User>().AddRange(
+                new User
+                {
+                    Name = $"FilterMatch_{tag}",
+                    Email = $"fmatch_{tag}@test.com",
+                    PasswordHash = "hash",
+                    PhoneNumber = "9876543210",
+                    CurrentAddress = "Surat",
+                    Role = UserRole.ShopOwner,
+                    Document = DocumentsType.Aadharcard,
+                    CreatedAt = new DateTime(targetYear, 5, 10, 0, 0, 0, DateTimeKind.Utc)
+                },
+                new User
+                {
+                    Name = $"FilterWrongRole_{tag}",
+                    Email = $"fwrong_{tag}@test.com",
+                    PasswordHash = "hash",
+                    PhoneNumber = "9876543210",
+                    CurrentAddress = "Surat",
+                    Role = UserRole.Customer,
+                    Document = DocumentsType.Aadharcard,
+                    CreatedAt = new DateTime(targetYear, 5, 10, 0, 0, 0, DateTimeKind.Utc)
+                });
+            await db.SaveChangesAsync();
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/User?Name={tag}&Role=ShopOwner&Month=5&Year={targetYear}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await _client.SendAsync(request);
+        var result = await response.Content.ReadFromJsonAsync<HttpResponse<PagedResponse<UserResponse>>>();
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(result?.Data);
+        Assert.Single(result!.Data!.Items);
+        Assert.Equal($"FilterMatch_{tag}", result.Data.Items[0].Name);
+    }
+
+    [Fact]
+    public async Task SoftDeleteUser_WithoutToken_ReturnsUnauthorized()
+    {
+        // Arrange
+        using var request = new HttpRequestMessage(HttpMethod.Patch, "/api/User/1/delete")
+        {
+            Content = JsonContent.Create(new { IsDeleted = true })
+        };
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SoftDeleteUser_WithCustomerToken_ReturnsForbidden()
+    {
+        // Arrange
+        var token = await GetCustomerTokenAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Patch, "/api/User/1/delete")
+        {
+            Content = JsonContent.Create(new { IsDeleted = true })
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAllUsers_RapidBurstRequests_DebouncesEarlierRequestsAndProcessesLatest()
+    {
+        // Arrange
+        var token = await GetAdminTokenAsync();
+
+        HttpRequestMessage BuildRequest()
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, "/api/User");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return req;
+        }
+
+        // Act: fire two requests concurrently from the same user within the 300ms debounce window
+        using var req1 = BuildRequest();
+        using var req2 = BuildRequest();
+        var task1 = _client.SendAsync(req1);
+        await Task.Delay(50);
+        var task2 = _client.SendAsync(req2);
+
+        var responses = await Task.WhenAll(task1, task2);
+
+        // Assert: earlier request is debounced (429), latest request succeeds (200)
+        Assert.Equal((HttpStatusCode)429, responses[0].StatusCode);
+        Assert.Equal(HttpStatusCode.OK, responses[1].StatusCode);
+    }
 }
