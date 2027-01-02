@@ -351,19 +351,69 @@ public class CategoryServiceTests
     }
 
     [Fact]
-    public async Task AddCategory_AsShopOwner_ForAnotherOwnersShop_ReturnsForbidden()
+    public async Task AddCategory_AsShopOwner_IgnoresRequestedShopIdAndUsesOwnShop()
     {
         // Arrange
         var (shops, categories) = CreateSampleData();
         var service = CreateService(categories, shops, CreatePrincipal(1, nameof(UserRole.ShopOwner)));
-        var request = new AddCategoryRequest { Name = "UnauthorizedCat", Description = "Desc", ShopId = 20 };
+        var request = new AddCategoryRequest { Name = "OwnOnlyCat", Description = "Desc", ShopId = 20 };
+
+        // Act
+        var result = await service.AddCategory(request, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal((int)HttpStatusCode.Created, result.StatusCode);
+        Assert.Contains(categories, c => c.Name == "OwnOnlyCat" && c.ShopId == 10);
+        Assert.DoesNotContain(categories, c => c.Name == "OwnOnlyCat" && c.ShopId == 20);
+    }
+
+    [Fact]
+    public async Task AddCategory_Admin_WithoutShopId_ReturnsBadRequest()
+    {
+        // Arrange
+        var (shops, categories) = CreateSampleData();
+        var service = CreateService(categories, shops, CreatePrincipal(100, nameof(UserRole.Admin)));
+        var request = new AddCategoryRequest { Name = "Snacks", Description = "Chips", ShopId = null };
 
         // Act
         var result = await service.AddCategory(request, CancellationToken.None);
 
         // Assert
         Assert.False(result.Success);
-        Assert.Equal((int)HttpStatusCode.Forbidden, result.StatusCode);
+        Assert.Equal((int)HttpStatusCode.BadRequest, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task AddCategory_UnauthenticatedUser_ReturnsUnauthorized()
+    {
+        // Arrange
+        var (shops, categories) = CreateSampleData();
+        var service = CreateService(categories, shops, CreatePrincipal(1, nameof(UserRole.ShopOwner), isAuthenticated: false));
+        var request = new AddCategoryRequest { Name = "Snacks", Description = "Chips", ShopId = 10 };
+
+        // Act
+        var result = await service.AddCategory(request, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal((int)HttpStatusCode.Unauthorized, result.StatusCode);
+    }
+
+    [Fact]
+    public async Task AddCategory_ShopOwner_WithoutOwnedShop_ReturnsNotFound()
+    {
+        // Arrange
+        var (shops, categories) = CreateSampleData();
+        var service = CreateService(categories, shops, CreatePrincipal(99, nameof(UserRole.ShopOwner)));
+        var request = new AddCategoryRequest { Name = "Snacks", Description = "Chips" };
+
+        // Act
+        var result = await service.AddCategory(request, CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal((int)HttpStatusCode.NotFound, result.StatusCode);
     }
 
     [Fact]

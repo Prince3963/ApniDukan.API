@@ -19,7 +19,8 @@ namespace ApniDukan.Application.Validator.Category
             RuleFor(x => x.Description)
                 .MaximumLength(250).WithMessage("Description cannot exceed 250 characters.");
             RuleFor(x => x.ShopId)
-                .GreaterThan(0).WithMessage("Shop ID must be a positive integer.");
+                .GreaterThan(0).WithMessage("Shop ID must be a positive integer.")
+                .When(x => x.ShopId.HasValue);
         }
     }
 }

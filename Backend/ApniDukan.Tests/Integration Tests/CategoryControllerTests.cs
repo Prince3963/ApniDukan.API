@@ -342,17 +342,17 @@ public class CategoryControllerTests : IClassFixture<CustomWebApplicationFactory
     }
 
     [Fact]
-    public async Task AddCategory_AsShopOwner_ForAnotherOwnersShop_ReturnsForbidden()
+    public async Task AddCategory_AsShopOwner_IgnoresOtherShopIdAndSavesToOwnShop()
     {
         // Arrange
         var tag1 = Guid.NewGuid().ToString("N")[..8];
         var tag2 = Guid.NewGuid().ToString("N")[..8];
-        var (owner1Token, _) = await RegisterShopOwnerWithShopAsync(tag1);
+        var (owner1Token, shop1Id) = await RegisterShopOwnerWithShopAsync(tag1);
         var (_, shop2Id) = await RegisterShopOwnerWithShopAsync(tag2);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/Category/AddCategory")
         {
-            Content = JsonContent.Create(new AddCategoryRequest { Name = $"Hack_{tag1}", Description = "Desc", ShopId = shop2Id })
+            Content = JsonContent.Create(new AddCategoryRequest { Name = $"Safe_{tag1}", Description = "Desc", ShopId = shop2Id })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", owner1Token);
 
@@ -360,7 +360,13 @@ public class CategoryControllerTests : IClassFixture<CustomWebApplicationFactory
         var response = await _client.SendAsync(request);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var saved = await db.Categories.AsNoTracking().FirstOrDefaultAsync(c => c.Name == $"Safe_{tag1}");
+        Assert.NotNull(saved);
+        Assert.Equal(shop1Id, saved!.ShopId);
+        Assert.NotEqual(shop2Id, saved.ShopId);
     }
 
     [Fact]

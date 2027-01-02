@@ -44,20 +44,42 @@ namespace ApniDukan.Application.Services
 
                 // 2. Read userId and role from JWT claims
                 var user = httpContextAccessor.HttpContext?.User;
-                var isAdmin = user?.IsInRole(nameof(UserRole.Admin)) == true;
-                int.TryParse(user?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId);
+                if (user?.Identity?.IsAuthenticated != true ||
+                    !int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) ||
+                    userId <= 0)
+                {
+                    return HttpResponse<CategoryResponse>.FailureResponse(
+                        "Unauthorized. Invalid or missing user identity.",
+                        (int)HttpStatusCode.Unauthorized);
+                }
 
-                // 3. Load Shop
-                var shop = await shopRepo.GetByIdAsync(categoryRequest.ShopId, cancellationToken);
+                var isAdmin = user.IsInRole(nameof(UserRole.Admin));
+
+                // 3. Load Shop (Admin specifies ShopId; ShopOwner resolves from JWT UserId)
+                Shop? shop;
+                if (isAdmin)
+                {
+                    if (!categoryRequest.ShopId.HasValue)
+                    {
+                        return HttpResponse<CategoryResponse>.FailureResponse(
+                            "ShopId is required for Admin requests.",
+                            (int)HttpStatusCode.BadRequest);
+                    }
+
+                    shop = await shopRepo.GetAsync(
+                        s => !s.IsDeleted && s.Id == categoryRequest.ShopId.Value,
+                        cancellationToken);
+                }
+                else
+                {
+                    shop = await shopRepo.GetAsync(
+                        s => !s.IsDeleted && s.ShopOwnerId == userId,
+                        cancellationToken);
+                }
+
                 if (shop == null)
                 {
                     return HttpResponse<CategoryResponse>.FailureResponse("Shop Not found", (int)HttpStatusCode.NotFound);
-                }
-
-                // 4. Shop-owner ownership check
-                if (!isAdmin && shop.ShopOwnerId != userId)
-                {
-                    return HttpResponse<CategoryResponse>.FailureResponse("You are not an authorized Shop Owner please check your credentials", (int)HttpStatusCode.Forbidden);
                 }
 
                 // 5. Create category
