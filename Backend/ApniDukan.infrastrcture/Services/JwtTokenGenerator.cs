@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using ApniDukan.Application.IServices;
 using ApniDukan.Domain.Models;
@@ -25,7 +26,7 @@ namespace ApniDukan.Infrastrcture.Services
             var secretKey = jwtSettings["Secret"] ?? "YourSuperSecretKeyApniDukanApp2026!MustBeLongEnoughForHmacSha256";
             var issuer = jwtSettings["Issuer"] ?? "ApniDukan.API";
             var audience = jwtSettings["Audience"] ?? "ApniDukan.Client";
-            var durationInMinutes = int.TryParse(jwtSettings["DurationInMinutes"], out var duration) ? duration : 60;
+            var durationInMinutes = int.TryParse(jwtSettings["DurationInMinutes"], out var duration) ? duration : 15;
 
             var expiresAt = DateTime.UtcNow.AddMinutes(durationInMinutes);
 
@@ -53,6 +54,18 @@ namespace ApniDukan.Infrastrcture.Services
             var token = tokenHandler.CreateToken(tokenDescriptor);
 
             return (tokenHandler.WriteToken(token), expiresAt);
+        }
+
+        public string GenerateRefreshToken()
+        {
+            var randomBytes = RandomNumberGenerator.GetBytes(64);
+            return Convert.ToBase64String(randomBytes);
+        }
+
+        public string HashToken(string token)
+        {
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+            return Convert.ToHexString(bytes);
         }
     }
 }

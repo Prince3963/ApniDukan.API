@@ -16,6 +16,7 @@ namespace ApniDukan.Application.Services
     {
         private readonly IGenericRepo<Shop> shopOwnerRepo;
         private readonly IGenericRepo<User> userRepo;
+        private readonly IGenericRepo<RefreshToken> refreshTokenRepo;
         private readonly IPasswordHasher<User> passwordHasher;
         private readonly IUnitOfWork unitOfWork;
         private readonly IValidator<ShopOwnerRegisterRequest> validator;
@@ -32,6 +33,7 @@ namespace ApniDukan.Application.Services
         public AuthService(
             IGenericRepo<Shop> shopOwnerRepo,
             IGenericRepo<User> userRepo,
+            IGenericRepo<RefreshToken> refreshTokenRepo,
             IPasswordHasher<User> passwordHasher,
             IUnitOfWork unitOfWork,
             IValidator<ShopOwnerRegisterRequest> validator,
@@ -48,6 +50,7 @@ namespace ApniDukan.Application.Services
             this.shopOwnerRepo = shopOwnerRepo;
             this.passwordHasher = passwordHasher;
             this.userRepo = userRepo;
+            this.refreshTokenRepo = refreshTokenRepo;
             this.unitOfWork = unitOfWork;
             this.validator = validator;
             this.adminValidator = adminValidator;
@@ -483,6 +486,117 @@ namespace ApniDukan.Application.Services
                 Console.WriteLine($"Error in ResetPassword: {ex.Message}");
                 return HttpResponse<string>.FailureResponse("An unexpected error occurred. Please try again later.", (int)HttpStatusCode.InternalServerError);
             }
+        }
+
+        public async Task<(string RawToken, DateTime ExpiresAt)> IssueRefreshTokenAsync(int userId, CancellationToken cancellationToken = default)
+        {
+            var rawToken = jwtTokenGenerator.GenerateRefreshToken();
+            var tokenHash = jwtTokenGenerator.HashToken(rawToken);
+            var expiresAt = DateTime.UtcNow.AddDays(7);
+
+            var refreshToken = new RefreshToken
+            {
+                UserId = userId,
+                TokenHash = tokenHash,
+                ExpiresAt = expiresAt
+            };
+
+            await refreshTokenRepo.AddAsync(refreshToken, cancellationToken);
+            return (rawToken, expiresAt);
+        }
+
+        public async Task<(HttpResponse<RefreshTokenResponse> Response, string? NewRawRefreshToken, DateTime? NewRefreshExpiresAt)> RefreshTokenAsync(
+            string rawRefreshToken,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(rawRefreshToken))
+            {
+                return (HttpResponse<RefreshTokenResponse>.FailureResponse("Refresh token is missing.", (int)HttpStatusCode.Unauthorized), null, null);
+            }
+
+            var tokenHash = jwtTokenGenerator.HashToken(rawRefreshToken);
+            var existingToken = await refreshTokenRepo.GetAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
+
+            if (existingToken == null)
+            {
+                return (HttpResponse<RefreshTokenResponse>.FailureResponse("Invalid refresh token.", (int)HttpStatusCode.Unauthorized), null, null);
+            }
+
+            // Reuse detection: if a revoked token is presented, revoke all active tokens for this user
+            if (existingToken.IsRevoked)
+            {
+                logger.LogWarning("Revoked refresh token reuse detected for User {UserId}. Revoking all active tokens.", existingToken.UserId);
+                var allUserTokens = (await refreshTokenRepo.GetAllAsync(cancellationToken))
+                    .Where(rt => rt.UserId == existingToken.UserId && rt.RevokedAt == null)
+                    .ToList();
+
+                foreach (var token in allUserTokens)
+                {
+                    token.RevokedAt = DateTime.UtcNow;
+                    token.UpdatedAt = DateTime.UtcNow;
+                    await refreshTokenRepo.Update(token, cancellationToken);
+                }
+
+                return (HttpResponse<RefreshTokenResponse>.FailureResponse("Refresh token has been revoked. Please log in again.", (int)HttpStatusCode.Unauthorized), null, null);
+            }
+
+            if (existingToken.IsExpired)
+            {
+                return (HttpResponse<RefreshTokenResponse>.FailureResponse("Refresh token has expired. Please log in again.", (int)HttpStatusCode.Unauthorized), null, null);
+            }
+
+            var user = await userRepo.GetByIdAsync(existingToken.UserId, cancellationToken);
+            if (user == null || !user.IsActive)
+            {
+                return (HttpResponse<RefreshTokenResponse>.FailureResponse("User account is inactive or not found.", (int)HttpStatusCode.Unauthorized), null, null);
+            }
+
+            // Rotate refresh token
+            var newRawRefreshToken = jwtTokenGenerator.GenerateRefreshToken();
+            var newTokenHash = jwtTokenGenerator.HashToken(newRawRefreshToken);
+            var newRefreshExpiresAt = DateTime.UtcNow.AddDays(7);
+
+            existingToken.RevokedAt = DateTime.UtcNow;
+            existingToken.ReplacedByTokenHash = newTokenHash;
+            existingToken.UpdatedAt = DateTime.UtcNow;
+            await refreshTokenRepo.Update(existingToken, cancellationToken);
+
+            await refreshTokenRepo.AddAsync(new RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = newTokenHash,
+                ExpiresAt = newRefreshExpiresAt
+            }, cancellationToken);
+
+            var (accessToken, accessExpiresAt) = jwtTokenGenerator.GenerateToken(user);
+
+            var responseData = new RefreshTokenResponse
+            {
+                Token = accessToken,
+                ExpiresAt = accessExpiresAt
+            };
+
+            return (HttpResponse<RefreshTokenResponse>.SuccessResponse(responseData, "Token refreshed successfully.", (int)HttpStatusCode.OK), newRawRefreshToken, newRefreshExpiresAt);
+        }
+
+        public async Task<HttpResponse<string>> RevokeRefreshTokenAsync(string rawRefreshToken, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(rawRefreshToken))
+            {
+                return HttpResponse<string>.SuccessResponse("1", "Logged out successfully.", (int)HttpStatusCode.OK);
+            }
+
+            var tokenHash = jwtTokenGenerator.HashToken(rawRefreshToken);
+            var existingToken = await refreshTokenRepo.GetAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
+
+            if (existingToken != null && !existingToken.IsRevoked)
+            {
+                existingToken.RevokedAt = DateTime.UtcNow;
+                existingToken.UpdatedAt = DateTime.UtcNow;
+                await refreshTokenRepo.Update(existingToken, cancellationToken);
+            }
+
+            return HttpResponse<string>.SuccessResponse("1", "Logged out successfully.", (int)HttpStatusCode.OK);
         }
     }
 }

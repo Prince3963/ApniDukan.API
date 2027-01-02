@@ -28,6 +28,7 @@ public class AuthServiceTests
         return new AuthService(
             shopRepo,
             userRepo,
+            new InMemoryRepo<RefreshToken>(new List<RefreshToken>()),
             passwordHasher,
             new FakeUnitOfWork(),
             new PassValidator<ShopOwnerRegisterRequest>(),
@@ -364,7 +365,13 @@ public class AuthServiceTests
     private sealed class FakeJwtTokenGenerator : IJwtTokenGenerator
     {
         public (string Token, DateTime ExpiresAt) GenerateToken(User user)
-            => ("fake-jwt-token", DateTime.UtcNow.AddHours(1));
+            => ("fake-jwt-token", DateTime.UtcNow.AddMinutes(15));
+
+        public string GenerateRefreshToken()
+            => Guid.NewGuid().ToString("N");
+
+        public string HashToken(string token)
+            => token;
     }
 
     private sealed class FakeEmailService : IEmailService

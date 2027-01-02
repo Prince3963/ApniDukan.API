@@ -36,6 +36,12 @@ namespace ApniDukan.API.Controllers
                 return StatusCode(result.StatusCode, result);
             }
 
+            if (result.Data != null)
+            {
+                var (rawRefreshToken, refreshExpiresAt) = await authService.IssueRefreshTokenAsync(result.Data.UserId, cancellationToken);
+                SetRefreshTokenCookie(rawRefreshToken, refreshExpiresAt);
+            }
+
             return Ok(result);
         }
 
@@ -77,6 +83,12 @@ namespace ApniDukan.API.Controllers
                 return StatusCode(result.StatusCode, result);
             }
 
+            if (result.Data != null)
+            {
+                var (rawRefreshToken, refreshExpiresAt) = await authService.IssueRefreshTokenAsync(result.Data.UserId, cancellationToken);
+                SetRefreshTokenCookie(rawRefreshToken, refreshExpiresAt);
+            }
+
             return Ok(result);
         }
 
@@ -102,6 +114,71 @@ namespace ApniDukan.API.Controllers
             }
 
             return Ok(result);
+        }
+
+        [HttpPost("refresh-token")]
+        public async Task<IActionResult> RefreshToken(CancellationToken cancellationToken)
+        {
+            if (!Request.Headers.TryGetValue("X-Requested-With", out var requestedWith) || requestedWith != "XMLHttpRequest")
+            {
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    ApniDukan.Application.HttpResponse.HttpResponse<object>.FailureResponse("CSRF validation failed.", StatusCodes.Status403Forbidden));
+            }
+
+            var refreshToken = Request.Cookies["refreshToken"];
+            var (result, newRawRefreshToken, newRefreshExpiresAt) = await authService.RefreshTokenAsync(refreshToken ?? string.Empty, cancellationToken);
+
+            if (result.Success != true)
+            {
+                ClearRefreshTokenCookie();
+                return StatusCode(result.StatusCode, result);
+            }
+
+            if (!string.IsNullOrEmpty(newRawRefreshToken) && newRefreshExpiresAt.HasValue)
+            {
+                SetRefreshTokenCookie(newRawRefreshToken, newRefreshExpiresAt.Value);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+        {
+            if (!Request.Headers.TryGetValue("X-Requested-With", out var requestedWith) || requestedWith != "XMLHttpRequest")
+            {
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    ApniDukan.Application.HttpResponse.HttpResponse<object>.FailureResponse("CSRF validation failed.", StatusCodes.Status403Forbidden));
+            }
+
+            var refreshToken = Request.Cookies["refreshToken"];
+            var result = await authService.RevokeRefreshTokenAsync(refreshToken ?? string.Empty, cancellationToken);
+            ClearRefreshTokenCookie();
+
+            return Ok(result);
+        }
+
+        private void SetRefreshTokenCookie(string token, DateTime expiresAt)
+        {
+            Response.Cookies.Append("refreshToken", token, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
+                Expires = expiresAt,
+                Path = "/api/Auth"
+            });
+        }
+
+        private void ClearRefreshTokenCookie()
+        {
+            Response.Cookies.Delete("refreshToken", new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
+                Path = "/api/Auth"
+            });
         }
     }
 }

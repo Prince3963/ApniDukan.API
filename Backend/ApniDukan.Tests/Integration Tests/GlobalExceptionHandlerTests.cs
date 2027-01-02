@@ -140,5 +140,14 @@ public class GlobalExceptionHandlerTests : IClassFixture<CustomWebApplicationFac
 
         public Task<HttpResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default)
             => Task.FromException<HttpResponse<string>>(_exception);
+
+        public Task<(string RawToken, DateTime ExpiresAt)> IssueRefreshTokenAsync(int userId, CancellationToken cancellationToken = default)
+            => Task.FromException<(string RawToken, DateTime ExpiresAt)>(_exception);
+
+        public Task<(HttpResponse<RefreshTokenResponse> Response, string? NewRawRefreshToken, DateTime? NewRefreshExpiresAt)> RefreshTokenAsync(string rawRefreshToken, CancellationToken cancellationToken = default)
+            => Task.FromException<(HttpResponse<RefreshTokenResponse> Response, string? NewRawRefreshToken, DateTime? NewRefreshExpiresAt)>(_exception);
+
+        public Task<HttpResponse<string>> RevokeRefreshTokenAsync(string rawRefreshToken, CancellationToken cancellationToken = default)
+            => Task.FromException<HttpResponse<string>>(_exception);
     }
 }

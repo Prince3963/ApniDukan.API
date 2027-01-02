@@ -859,4 +859,176 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, duplicateResponse.StatusCode);
     }
+
+    // =========================================================================
+    // REFRESH TOKEN & LOGOUT TESTS
+    // =========================================================================
+
+    private static string? ExtractRefreshTokenCookie(HttpResponseMessage response)
+    {
+        if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))
+        {
+            return null;
+        }
+
+        foreach (var cookie in cookies)
+        {
+            var part = cookie.Split(';')[0].Trim();
+            if (part.StartsWith("refreshToken=", StringComparison.OrdinalIgnoreCase))
+            {
+                return Uri.UnescapeDataString(part.Substring("refreshToken=".Length));
+            }
+        }
+
+        return null;
+    }
+
+    [Fact]
+    public async Task Login_SetsHttpOnlyRefreshTokenCookie()
+    {
+        var email = $"rt_login_{Guid.NewGuid():N}@test.com";
+        var password = "Customer@1234";
+        await _client.PostAsJsonAsync("/api/Auth/register/user", new
+        {
+            Name = "RT User",
+            Email = email,
+            Password = password,
+            PhoneNumber = "9876543210",
+            CurrentAddress = "Surat"
+        });
+
+        var loginResp = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var refreshToken = ExtractRefreshTokenCookie(loginResp);
+        Assert.False(string.IsNullOrWhiteSpace(refreshToken));
+    }
+
+    [Fact]
+    public async Task RefreshToken_WithoutCsrfHeader_ReturnsForbidden()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token");
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RefreshToken_WithValidCookie_RotatesTokenAndReturnsNewAccessToken()
+    {
+        var email = $"rt_rotate_{Guid.NewGuid():N}@test.com";
+        var password = "Customer@1234";
+        await _client.PostAsJsonAsync("/api/Auth/register/user", new
+        {
+            Name = "RT Rotate User",
+            Email = email,
+            Password = password,
+            PhoneNumber = "9876543210",
+            CurrentAddress = "Surat"
+        });
+
+        var loginResp = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+        var oldRefreshToken = ExtractRefreshTokenCookie(loginResp)!;
+
+        using var refreshReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token");
+        refreshReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        refreshReq.Headers.Add("Cookie", $"refreshToken={Uri.EscapeDataString(oldRefreshToken)}");
+
+        var refreshResp = await _client.SendAsync(refreshReq);
+        Assert.Equal(HttpStatusCode.OK, refreshResp.StatusCode);
+
+        var body = await refreshResp.Content.ReadFromJsonAsync<ApniDukan.Application.HttpResponse.HttpResponse<RefreshTokenResponse>>();
+        Assert.NotNull(body?.Data?.Token);
+
+        var newRefreshToken = ExtractRefreshTokenCookie(refreshResp);
+        Assert.False(string.IsNullOrWhiteSpace(newRefreshToken));
+        Assert.NotEqual(oldRefreshToken, newRefreshToken);
+    }
+
+    [Fact]
+    public async Task RefreshToken_WithReusedRevokedToken_RevokesAllUserTokensAndReturnsUnauthorized()
+    {
+        var email = $"rt_reuse_{Guid.NewGuid():N}@test.com";
+        var password = "Customer@1234";
+        await _client.PostAsJsonAsync("/api/Auth/register/user", new
+        {
+            Name = "RT Reuse User",
+            Email = email,
+            Password = password,
+            PhoneNumber = "9876543210",
+            CurrentAddress = "Surat"
+        });
+
+        var loginResp = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+        var oldRefreshToken = ExtractRefreshTokenCookie(loginResp)!;
+
+        // First refresh (rotates oldRefreshToken -> newRefreshToken)
+        using var firstReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token");
+        firstReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        firstReq.Headers.Add("Cookie", $"refreshToken={Uri.EscapeDataString(oldRefreshToken)}");
+        var firstResp = await _client.SendAsync(firstReq);
+        Assert.Equal(HttpStatusCode.OK, firstResp.StatusCode);
+        var newRefreshToken = ExtractRefreshTokenCookie(firstResp)!;
+
+        // Reuse oldRefreshToken -> should fail with 401 and revoke newRefreshToken too
+        using var reuseReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token");
+        reuseReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        reuseReq.Headers.Add("Cookie", $"refreshToken={Uri.EscapeDataString(oldRefreshToken)}");
+        var reuseResp = await _client.SendAsync(reuseReq);
+        Assert.Equal(HttpStatusCode.Unauthorized, reuseResp.StatusCode);
+
+        // Attempting to use newRefreshToken should now also fail with 401
+        using var afterRevokeReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token");
+        afterRevokeReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        afterRevokeReq.Headers.Add("Cookie", $"refreshToken={Uri.EscapeDataString(newRefreshToken)}");
+        var afterRevokeResp = await _client.SendAsync(afterRevokeReq);
+        Assert.Equal(HttpStatusCode.Unauthorized, afterRevokeResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_RevokesRefreshTokenAndClearsCookie()
+    {
+        var email = $"rt_logout_{Guid.NewGuid():N}@test.com";
+        var password = "Customer@1234";
+        await _client.PostAsJsonAsync("/api/Auth/register/user", new
+        {
+            Name = "RT Logout User",
+            Email = email,
+            Password = password,
+            PhoneNumber = "9876543210",
+            CurrentAddress = "Surat"
+        });
+
+        var loginResp = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+        var refreshToken = ExtractRefreshTokenCookie(loginResp)!;
+
+        using var logoutReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/logout");
+        logoutReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        logoutReq.Headers.Add("Cookie", $"refreshToken={Uri.EscapeDataString(refreshToken)}");
+        var logoutResp = await _client.SendAsync(logoutReq);
+        Assert.Equal(HttpStatusCode.OK, logoutResp.StatusCode);
+
+        // Attempting to refresh with the logged-out token must fail with 401
+        using var refreshReq = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token");
+        refreshReq.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        refreshReq.Headers.Add("Cookie", $"refreshToken={Uri.EscapeDataString(refreshToken)}");
+        var refreshResp = await _client.SendAsync(refreshReq);
+        Assert.Equal(HttpStatusCode.Unauthorized, refreshResp.StatusCode);
+    }
 }

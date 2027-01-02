@@ -12,5 +12,8 @@ namespace ApniDukan.Application.IServices
         Task<HttpResponse<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken = default);
         Task<HttpResponse<string>> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken = default);
         Task<HttpResponse<string>> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken = default);
+        Task<(string RawToken, DateTime ExpiresAt)> IssueRefreshTokenAsync(int userId, CancellationToken cancellationToken = default);
+        Task<(HttpResponse<RefreshTokenResponse> Response, string? NewRawRefreshToken, DateTime? NewRefreshExpiresAt)> RefreshTokenAsync(string rawRefreshToken, CancellationToken cancellationToken = default);
+        Task<HttpResponse<string>> RevokeRefreshTokenAsync(string rawRefreshToken, CancellationToken cancellationToken = default);
     }
 }

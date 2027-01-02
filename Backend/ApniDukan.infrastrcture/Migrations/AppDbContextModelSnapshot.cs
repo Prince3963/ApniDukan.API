@@ -236,6 +236,56 @@ namespace ApniDukan.Infrastrcture.Migrations
                     b.ToTable("Products", (string)null);
                 });
 
+            modelBuilder.Entity("ApniDukan.Domain.Models.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens", (string)null);
+                });
+
             modelBuilder.Entity("ApniDukan.Domain.Models.Shop", b =>
                 {
                     b.Property<int>("Id")
@@ -477,6 +527,17 @@ namespace ApniDukan.Infrastrcture.Migrations
                     b.Navigation("Shops");
                 });
 
+            modelBuilder.Entity("ApniDukan.Domain.Models.RefreshToken", b =>
+                {
+                    b.HasOne("ApniDukan.Domain.Models.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("ApniDukan.Domain.Models.Shop", b =>
                 {
                     b.HasOne("ApniDukan.Domain.Models.User", "ShopOwner")
@@ -515,6 +576,8 @@ namespace ApniDukan.Infrastrcture.Migrations
             modelBuilder.Entity("ApniDukan.Domain.Models.User", b =>
                 {
                     b.Navigation("Orders");
+
+                    b.Navigation("RefreshTokens");
 
                     b.Navigation("Shops");
                 });
